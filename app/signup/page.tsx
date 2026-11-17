@@ -2,10 +2,12 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/src/lib/supabase/client";
 import Link from "next/link";
 
 export default function SignupPage() {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -15,32 +17,57 @@ export default function SignupPage() {
 
   async function handleSignup(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setLoading(true);
-    setMessage("");
+    if (loading) return;
 
-    const supabase = createClient();
-
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: name,
-          account_type: accountType,
-        },
-      },
-    });
-
-    setLoading(false);
-
-    if (error) {
-      setMessage(error.message);
+    const normalizedName = name.trim();
+    if (!normalizedName) {
+      setMessage("Enter your full name to continue.");
       return;
     }
 
-    setMessage(
-      "Registration successful! Please check your email to confirm your account."
-    );
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            full_name: normalizedName,
+            account_type: accountType,
+          },
+          emailRedirectTo: new URL(
+            "/auth/callback?next=/onboarding",
+            window.location.origin
+          ).toString(),
+        },
+      });
+
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
+
+      if (data.session) {
+        router.replace("/onboarding");
+        router.refresh();
+        return;
+      }
+
+      setMessage(
+        "If the address is eligible, a confirmation link will arrive by email."
+      );
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to create your account. Check your connection and try again."
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -53,8 +80,15 @@ export default function SignupPage() {
 
         <form onSubmit={handleSignup} className="mt-8 space-y-5">
           <div>
-            <label className="mb-2 block text-sm font-medium">Full name</label>
+            <label
+              htmlFor="full-name"
+              className="mb-2 block text-sm font-medium"
+            >
+              Full name
+            </label>
             <input
+              id="full-name"
+              name="name"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -64,10 +98,15 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">Email</label>
+            <label htmlFor="email" className="mb-2 block text-sm font-medium">
+              Email
+            </label>
             <input
+              id="email"
+              name="email"
               required
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-lg border p-3"
@@ -76,10 +115,18 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">Password</label>
+            <label
+              htmlFor="password"
+              className="mb-2 block text-sm font-medium"
+            >
+              Password
+            </label>
             <input
+              id="password"
+              name="password"
               required
               type="password"
+              autoComplete="new-password"
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -89,10 +136,15 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">
+            <label
+              htmlFor="account-type"
+              className="mb-2 block text-sm font-medium"
+            >
               Account type
             </label>
             <select
+              id="account-type"
+              name="accountType"
               value={accountType}
               onChange={(e) => setAccountType(e.target.value)}
               className="w-full rounded-lg border p-3"
@@ -111,7 +163,7 @@ export default function SignupPage() {
           </button>
 
           {message && (
-            <p role="status" className="text-sm text-slate-700">
+            <p role="status" className="text-sm text-slate-700" aria-live="polite">
               {message}
             </p>
           )}

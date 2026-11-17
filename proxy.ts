@@ -1,8 +1,43 @@
-import { type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "./src/lib/supabase/proxy";
 
+const protectedPaths = [
+  "/onboarding",
+  "/dashboard",
+  "/clinic",
+  "/portal",
+  "/reset-password",
+];
+
 export async function proxy(request: NextRequest) {
-  return await updateSession(request);
+  const { response, authenticated } = await updateSession(request);
+  const { pathname, search } = request.nextUrl;
+  const requiresAuthentication = protectedPaths.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`)
+  );
+
+  if (!requiresAuthentication || authenticated) {
+    return response;
+  }
+
+  const loginUrl = request.nextUrl.clone();
+  loginUrl.pathname = "/login";
+  loginUrl.search = "";
+  loginUrl.searchParams.set("next", `${pathname}${search}`);
+
+  const redirectResponse = NextResponse.redirect(loginUrl);
+  for (const cookie of response.cookies.getAll()) {
+    redirectResponse.cookies.set(cookie);
+  }
+
+  for (const header of ["cache-control", "expires", "pragma"]) {
+    const value = response.headers.get(header);
+    if (value) {
+      redirectResponse.headers.set(header, value);
+    }
+  }
+
+  return redirectResponse;
 }
 
 export const config = {
