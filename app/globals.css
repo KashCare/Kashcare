@@ -2,13 +2,47 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f8f5;
-  --surface: #ffffff;
-  --text: #263a35;
-  --muted: #87928d;
-  --green: #547c6b;
-  --green-light: #edf3ef;
-  --border: #e9ede9;
+  --color-bg: #E7F9EE;
+  --color-surface: #FFFFFF;
+  --color-text: #0A0A0A;
+  --color-link: #0000EE;
+  --color-muted: #555555;
+  --color-secondary: #8A8A8E;
+  --color-accent-purple: #8349B7;
+  --color-accent-violet: #7C3AED;
+  --color-accent-green: #059669;
+  --color-accent-teal: #0D9488;
+  --color-accent-leaf: #1FAA59;
+  --color-accent-whatsapp: #25D366;
+  --color-border: #E8E8E8;
+  --font-sans: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 15px;
+  --text-lg: 16px;
+  --text-xl: 23px;
+  --text-2xl: 69px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 16px;
+  --space-9: 20px;
+  --space-10: 24px;
+  --space-11: 28px;
+  --space-12: 30px;
+  --space-13: 32px;
+  --space-14: 45px;
+  --space-15: 54px;
+  --shadow-sm: rgba(131, 73, 183, 0.22) 0px 0px 0px 1.5px inset;
+  --shadow-md: rgba(0, 0, 0, 0.06) 0px 2px 12px 0px;
+  --shadow-lg: rgba(37, 211, 102, 0.32) 0px 6px 18px 0px;
+  --shadow-xl: rgba(186, 91, 196, 0.3) 0px 10px 24px 0px;
 }
 
 * {

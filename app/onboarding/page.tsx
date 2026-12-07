@@ -23,7 +23,7 @@ export default function OnboardingPage() {
 
     const normalizedPracticeName = practiceName.trim();
     if (!normalizedPracticeName) {
-      setMessage("Enter a practice or clinic name to continue.");
+      setMessage("Enter an organisation or practice name to continue.");
       return;
     }
 
@@ -106,54 +106,55 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-      <div className="w-full max-w-xl rounded-2xl bg-white p-8 shadow-lg">
-        <div className="flex items-start justify-between gap-4">
+    <main className="auth-shell">
+      <aside className="auth-aside">
+        <div className="auth-brand" aria-label="KashCare">
+          <span className="auth-brand-mark" aria-hidden="true">K</span>
+          <span>KashCare</span>
+        </div>
+        <div className="auth-aside-copy">
+          <h1>A workspace shaped around you.</h1>
+          <p>Set up the details that keep your practice organised.</p>
+        </div>
+        <p className="auth-brand-footer">Practice management, reimagined</p>
+      </aside>
+      <section className="auth-main" aria-label="Workspace setup">
+        <div className="auth-card">
+        <div className="auth-card-header">
           <div>
-            <h1 className="text-3xl font-bold text-slate-900">
-              Set up your practice
-            </h1>
-
-            <p className="mt-2 text-slate-600">
+            <h2>Set up your workspace</h2>
+            <p>
               Welcome to KashCare. Let&apos;s get your workspace ready.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={loggingOut || loading}
-            className="shrink-0 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
-            {loggingOut ? "Signing out..." : "Sign out"}
-          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-          <div>
+        <form onSubmit={handleSubmit} className="auth-form">
+          <div className="auth-field">
             <label
               htmlFor="practice-type"
-              className="mb-2 block text-sm font-medium"
             >
-              Practice type
+              Workspace type
             </label>
             <select
               id="practice-type"
               name="practiceType"
               value={practiceType}
               onChange={(e) => setPracticeType(e.target.value)}
-              className="w-full rounded-lg border p-3"
             >
               <option value="individual">Individual Practitioner</option>
               <option value="clinic">Clinic</option>
+              <option value="school">School</option>
+              <option value="college">College</option>
+              <option value="university">University</option>
             </select>
           </div>
 
-          <div>
+          <div className="auth-field">
             <label
               htmlFor="practice-name"
-              className="mb-2 block text-sm font-medium"
             >
-              Practice or clinic name
+              Organisation or practice name
             </label>
             <input
               id="practice-name"
@@ -161,15 +162,13 @@ export default function OnboardingPage() {
               required
               value={practiceName}
               onChange={(e) => setPracticeName(e.target.value)}
-              placeholder="Enter your practice name"
-              className="w-full rounded-lg border p-3"
+              placeholder="Enter your organisation name"
             />
           </div>
 
-          <div>
+          <div className="auth-field">
             <label
               htmlFor="country"
-              className="mb-2 block text-sm font-medium"
             >
               Country
             </label>
@@ -193,7 +192,6 @@ export default function OnboardingPage() {
                   setTimezone("America/Toronto");
                 }
               }}
-              className="w-full rounded-lg border p-3"
             >
               <option value="IN">India</option>
               <option value="US">United States</option>
@@ -202,10 +200,9 @@ export default function OnboardingPage() {
             </select>
           </div>
 
-          <div>
+          <div className="auth-field">
             <label
               htmlFor="currency"
-              className="mb-2 block text-sm font-medium"
             >
               Currency
             </label>
@@ -214,14 +211,12 @@ export default function OnboardingPage() {
               name="currency"
               value={currency}
               readOnly
-              className="w-full rounded-lg border bg-slate-100 p-3"
             />
           </div>
 
-          <div>
+          <div className="auth-field">
             <label
               htmlFor="timezone"
-              className="mb-2 block text-sm font-medium"
             >
               Time zone
             </label>
@@ -230,25 +225,30 @@ export default function OnboardingPage() {
               name="timezone"
               value={timezone}
               readOnly
-              className="w-full rounded-lg border bg-slate-100 p-3"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading || loggingOut}
-            className="w-full rounded-lg bg-teal-700 p-3 font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+            className="auth-button"
           >
             {loading ? "Creating workspace..." : "Create My Workspace"}
           </button>
 
           {message && (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="auth-message auth-message-error">
               {message}
             </p>
           )}
         </form>
+        <p className="auth-footer">
+          <button type="button" onClick={handleLogout} disabled={loggingOut || loading} className="auth-link">
+            {loggingOut ? "Signing out..." : "Sign out"}
+          </button>
+        </p>
       </div>
+      </section>
     </main>
   );
 }

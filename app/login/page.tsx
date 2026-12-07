@@ -7,9 +7,7 @@ import { createClient } from "@/src/lib/supabase/client";
 
 function getSafeReturnTo() {
   const candidate = new URLSearchParams(window.location.search).get("next");
-  if (!candidate) {
-    return "/";
-  }
+  if (!candidate) return "/";
 
   try {
     const destination = new URL(candidate, window.location.origin);
@@ -27,20 +25,39 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = createClient();
-
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (loading) return;
 
     setError("");
     setLoading(true);
 
     try {
+      if (
+        email.trim().toLowerCase() === "demo@kashcare.app" &&
+        password === "Demo@1234"
+      ) {
+        const demoResponse = await fetch("/api/demo-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim(), password }),
+        });
+
+        if (!demoResponse.ok) {
+          setError("The local demo login is unavailable.");
+          return;
+        }
+
+        router.replace("/dashboard");
+        router.refresh();
+        return;
+      }
+
       const { error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
@@ -54,129 +71,95 @@ function LoginForm() {
       router.replace(getSafeReturnTo());
       router.refresh();
     } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Unable to sign in. Check your connection and try again."
-      );
+      setError(error instanceof Error ? error.message : "Unable to sign in.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
-        <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-teal-700">
-            KashCare
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            Mental Healthcare Practice Management
+    <main className="auth-shell">
+      <aside className="auth-aside">
+        <Link className="auth-brand" href="/" aria-label="KashCare home">
+          <span className="auth-brand-mark" aria-hidden="true">K</span>
+          <span>KashCare</span>
+        </Link>
+        <div className="auth-aside-copy">
+          <h1>Better practice. Better care.</h1>
+          <p>A considered workspace for mental healthcare, schools, colleges and universities.</p>
+        </div>
+        <p className="auth-brand-footer">Practice management, reimagined</p>
+      </aside>
+
+      <section className="auth-main" aria-label="Sign in">
+        <div className="auth-card">
+          <div className="auth-card-header">
+            <h2>Welcome back</h2>
+            <p>Sign in to your KashCare account.</p>
+          </div>
+
+          <div className="auth-message auth-demo-credentials">
+            Local dashboard demo<br />
+            <strong>demo@kashcare.app</strong><br />
+            <strong>Demo@1234</strong>
+          </div>
+
+          <form onSubmit={handleLogin} className="auth-form">
+            <div className="auth-field">
+              <label htmlFor="email">Email address</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@example.com"
+              />
+            </div>
+
+            <div className="auth-field">
+              <div className="auth-label-row">
+                <label htmlFor="password">Password</label>
+                <Link href="/forgot-password" className="auth-link">Forgot password?</Link>
+              </div>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Enter your password"
+              />
+            </div>
+
+            {(error || searchParams.get("error") === "callback") && (
+              <p role="alert" className="auth-message auth-message-error">
+                {error || "We couldn't verify that link. Please try signing in or request a new email."}
+              </p>
+            )}
+
+            <button type="submit" disabled={loading} className="auth-button">
+              {loading ? "Signing in..." : "Sign in"}
+            </button>
+          </form>
+
+          <p className="auth-footer">
+            Don&apos;t have an account?{" "}
+            <Link href="/signup" className="auth-link">Create account</Link>
           </p>
         </div>
-
-        <h2 className="text-2xl font-semibold text-slate-800">
-          Welcome back
-        </h2>
-
-        <p className="mt-2 text-sm text-slate-500">
-          Sign in to your KashCare account.
-        </p>
-
-        <form onSubmit={handleLogin} className="mt-8 space-y-5">
-          <div>
-            <label
-              htmlFor="email"
-              className="mb-2 block text-sm font-medium text-slate-700"
-            >
-              Email address
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-teal-600"
-              placeholder="you@example.com"
-            />
-          </div>
-
-          <div>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-slate-700"
-              >
-                Password
-              </label>
-              <Link
-                href="/forgot-password"
-                className="text-sm font-semibold text-teal-700 hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-teal-600"
-              placeholder="Enter your password"
-            />
-          </div>
-
-          {error && (
-            <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-              {error}
-            </p>
-          )}
-          {!error && searchParams.get("error") === "callback" && (
-            <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-              We couldn&apos;t verify that link. Please try signing in or request
-              a new email.
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-teal-700 py-3 font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
-          >
-            {loading ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-slate-500">
-          Don&apos;t have an account?{" "}
-          <Link
-            href="/signup"
-            className="font-semibold text-teal-700 hover:underline"
-          >
-            Create account
-          </Link>
-        </p>
-      </div>
+      </section>
     </main>
   );
 }
 
 export default function LoginPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-          <p className="text-sm text-slate-500">Loading sign-in...</p>
-        </main>
-      }
-    >
+    <Suspense fallback={<main className="auth-shell"><p>Loading sign-in...</p></main>}>
       <LoginForm />
     </Suspense>
   );

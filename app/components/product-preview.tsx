@@ -11,7 +11,7 @@ const sections = [
 ] as const;
 
 type PreviewSection = (typeof sections)[number]["label"];
-type PracticeType = "individual" | "clinic";
+type PracticeType = "individual" | "clinic" | "school" | "college";
 
 const previewContent: Record<
   PreviewSection,
@@ -107,6 +107,22 @@ const practiceContent: Record<
     description: "An illustrative workflow for a shared clinic workspace.",
     metrics: ["Appointments", "Client profiles", "Team tasks"],
   },
+  school: {
+    label: "School workspace",
+    profile: "Support team",
+    workspace: "School demo",
+    overviewTitle: "A clearer view of student support",
+    description: "An illustrative workflow for a school wellbeing team.",
+    metrics: ["Appointments", "Student profiles", "Support tasks"],
+  },
+  college: {
+    label: "College workspace",
+    profile: "Campus team",
+    workspace: "College demo",
+    overviewTitle: "A shared view of campus wellbeing",
+    description: "An illustrative workflow for a college support service.",
+    metrics: ["Appointments", "Student profiles", "Follow-up tasks"],
+  },
 };
 
 export default function ProductPreview() {
@@ -138,6 +154,22 @@ export default function ProductPreview() {
             type="button"
           >
             Clinic
+          </button>
+          <button
+            aria-pressed={practiceType === "school"}
+            className={practiceType === "school" ? "preview-mode-button active" : "preview-mode-button"}
+            onClick={() => setPracticeType("school")}
+            type="button"
+          >
+            School
+          </button>
+          <button
+            aria-pressed={practiceType === "college"}
+            className={practiceType === "college" ? "preview-mode-button active" : "preview-mode-button"}
+            onClick={() => setPracticeType("college")}
+            type="button"
+          >
+            College
           </button>
         </div>
       </div>

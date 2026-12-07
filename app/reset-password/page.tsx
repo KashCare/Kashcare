@@ -14,7 +14,6 @@ export default function ResetPasswordPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading) return;
-
     if (password !== confirmation) {
       setError("The passwords do not match.");
       return;
@@ -22,107 +21,59 @@ export default function ResetPasswordPage() {
 
     setError("");
     setLoading(true);
-
     try {
       const { error } = await createClient().auth.updateUser({ password });
-      if (error) {
-        setError(error.message);
-        return;
-      }
-
-      setUpdated(true);
-      setPassword("");
-      setConfirmation("");
+      if (error) setError(error.message);
+      else setUpdated(true);
     } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Unable to update your password. Check your connection and try again."
-      );
+      setError(error instanceof Error ? error.message : "Unable to update your password.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
-        <h1 className="text-3xl font-bold text-teal-700">Choose a new password</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          Use at least 8 characters for your new password.
-        </p>
-
-        {updated ? (
-          <p role="status" aria-live="polite" className="mt-6 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">
-            Your password has been updated. You can now sign in with it.
-          </p>
-        ) : (
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-            <div>
-              <label
-                htmlFor="password"
-                className="mb-2 block text-sm font-medium text-slate-700"
-              >
-                New password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                minLength={8}
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-teal-600"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="password-confirmation"
-                className="mb-2 block text-sm font-medium text-slate-700"
-              >
-                Confirm new password
-              </label>
-              <input
-                id="password-confirmation"
-                name="passwordConfirmation"
-                type="password"
-                autoComplete="new-password"
-                minLength={8}
-                required
-                value={confirmation}
-                onChange={(event) => setConfirmation(event.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-teal-600"
-              />
-            </div>
-
-            {error && (
-              <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-lg bg-teal-700 py-3 font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
-            >
-              {loading ? "Updating password..." : "Update password"}
-            </button>
-          </form>
-        )}
-
-        <p className="mt-6 text-center text-sm text-slate-500">
-          <Link
-            href="/login"
-            className="font-semibold text-teal-700 hover:underline"
-          >
-            Return to sign in
-          </Link>
-        </p>
-      </div>
+    <main className="auth-shell">
+      <aside className="auth-aside">
+        <Link className="auth-brand" href="/" aria-label="KashCare home">
+          <span className="auth-brand-mark" aria-hidden="true">K</span>
+          <span>KashCare</span>
+        </Link>
+        <div className="auth-aside-copy">
+          <h1>Security without friction.</h1>
+          <p>Choose a strong password and return to your workspace.</p>
+        </div>
+        <p className="auth-brand-footer">Practice management, reimagined</p>
+      </aside>
+      <section className="auth-main" aria-label="Choose new password">
+        <div className="auth-card">
+          <div className="auth-card-header">
+            <h2>Choose a new password</h2>
+            <p>Use at least 8 characters for your new password.</p>
+          </div>
+          {updated ? (
+            <p role="status" aria-live="polite" className="auth-message">
+              Your password has been updated. You can now sign in with it.
+            </p>
+          ) : (
+            <form onSubmit={handleSubmit} className="auth-form">
+              <div className="auth-field">
+                <label htmlFor="password">New password</label>
+                <input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} />
+              </div>
+              <div className="auth-field">
+                <label htmlFor="password-confirmation">Confirm new password</label>
+                <input id="password-confirmation" name="passwordConfirmation" type="password" autoComplete="new-password" minLength={8} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+              </div>
+              {error && <p role="alert" className="auth-message auth-message-error">{error}</p>}
+              <button type="submit" disabled={loading} className="auth-button">
+                {loading ? "Updating password..." : "Update password"}
+              </button>
+            </form>
+          )}
+          <p className="auth-footer"><Link href="/login" className="auth-link">Return to sign in</Link></p>
+        </div>
+      </section>
     </main>
   );
 }

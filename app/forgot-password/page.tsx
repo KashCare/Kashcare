@@ -13,100 +13,62 @@ export default function ForgotPasswordPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading) return;
-
     setError("");
     setLoading(true);
 
     try {
-      const { error } = await createClient().auth.resetPasswordForEmail(
-        email.trim(),
-        {
-          redirectTo: new URL(
-            "/auth/callback?next=/reset-password",
-            window.location.origin
-          ).toString(),
-        }
-      );
-
-      if (error) {
-        setError(error.message);
-        return;
-      }
-
-      setSent(true);
+      const { error } = await createClient().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: new URL("/auth/callback?next=/reset-password", window.location.origin).toString(),
+      });
+      if (error) setError(error.message);
+      else setSent(true);
     } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Unable to send a reset link. Check your connection and try again."
-      );
+      setError(error instanceof Error ? error.message : "Unable to send a reset link.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
-        <h1 className="text-3xl font-bold text-teal-700">Reset your password</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          Enter your email address and we&apos;ll send a password reset link if
-          an eligible account exists.
-        </p>
-
-        {sent ? (
-          <p role="status" aria-live="polite" className="mt-6 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">
-            If an account matches that address, a password reset link will
-            arrive by email.
+    <main className="auth-shell">
+      <aside className="auth-aside">
+        <Link className="auth-brand" href="/" aria-label="KashCare home">
+          <span className="auth-brand-mark" aria-hidden="true">K</span>
+          <span>KashCare</span>
+        </Link>
+        <div className="auth-aside-copy">
+          <h1>Thoughtful support, at every step.</h1>
+          <p>Return to your workspace securely.</p>
+        </div>
+        <p className="auth-brand-footer">Practice management, reimagined</p>
+      </aside>
+      <section className="auth-main" aria-label="Reset password">
+        <div className="auth-card">
+          <div className="auth-card-header">
+            <h2>Reset your password</h2>
+            <p>Enter your email address to receive a reset link.</p>
+          </div>
+          {sent ? (
+            <p role="status" aria-live="polite" className="auth-message">
+              If an account matches that address, a password reset link will arrive by email.
+            </p>
+          ) : (
+            <form onSubmit={handleSubmit} className="auth-form">
+              <div className="auth-field">
+                <label htmlFor="email">Email address</label>
+                <input id="email" name="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
+              </div>
+              {error && <p role="alert" className="auth-message auth-message-error">{error}</p>}
+              <button type="submit" disabled={loading} className="auth-button">
+                {loading ? "Sending link..." : "Send reset link"}
+              </button>
+            </form>
+          )}
+          <p className="auth-footer">
+            Remembered your password? <Link href="/login" className="auth-link">Sign in</Link>
           </p>
-        ) : (
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-            <div>
-              <label
-                htmlFor="email"
-                className="mb-2 block text-sm font-medium text-slate-700"
-              >
-                Email address
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-teal-600"
-                placeholder="you@example.com"
-              />
-            </div>
-
-            {error && (
-              <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-lg bg-teal-700 py-3 font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
-            >
-              {loading ? "Sending link..." : "Send reset link"}
-            </button>
-          </form>
-        )}
-
-        <p className="mt-6 text-center text-sm text-slate-500">
-          Remembered your password?{" "}
-          <Link
-            href="/login"
-            className="font-semibold text-teal-700 hover:underline"
-          >
-            Sign in
-          </Link>
-        </p>
-      </div>
+        </div>
+      </section>
     </main>
   );
 }

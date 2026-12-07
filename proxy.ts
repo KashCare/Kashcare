@@ -4,6 +4,7 @@ import { updateSession } from "./src/lib/supabase/proxy";
 const protectedPaths = [
   "/onboarding",
   "/dashboard",
+  "/calendar",
   "/clinic",
   "/portal",
   "/reset-password",
@@ -12,11 +13,14 @@ const protectedPaths = [
 export async function proxy(request: NextRequest) {
   const { response, authenticated } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
+  const demoAuthenticated =
+    process.env.NODE_ENV !== "production" &&
+    request.cookies.get("kashcare_demo")?.value === "1";
   const requiresAuthentication = protectedPaths.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`)
   );
 
-  if (!requiresAuthentication || authenticated) {
+  if (!requiresAuthentication || authenticated || demoAuthenticated) {
     return response;
   }
 
