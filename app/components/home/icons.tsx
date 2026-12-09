@@ -18,7 +18,18 @@ export type IconName =
   | "bell"
   | "mail"
   | "alert"
-  | "search";
+  | "search"
+  | "plus"
+  | "chevron-left"
+  | "chevron-right"
+  | "home"
+  | "book"
+  | "edit"
+  | "download"
+  | "close"
+  | "video"
+  | "pin"
+  | "target";
 
 const art: Record<IconName, ReactNode> = {
   calendar: (
@@ -121,6 +132,53 @@ const art: Record<IconName, ReactNode> = {
     <>
       <circle cx="10.8" cy="10.8" r="6.8" />
       <path d="m16 16 4.5 4.5" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  "chevron-left": <path d="m15 6-6 6 6 6" />,
+  "chevron-right": <path d="m9 6 6 6-6 6" />,
+  home: (
+    <>
+      <path d="M4 11 12 4l8 7" />
+      <path d="M6 9.5V20h12V9.5M10 20v-5h4v5" />
+    </>
+  ),
+  book: (
+    <>
+      <path d="M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3V4.5Z" />
+      <path d="M5 17a3 3 0 0 1 3-3h10M9 8.5h5" />
+    </>
+  ),
+  edit: (
+    <>
+      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+      <path d="m13.5 6.5 4 4" />
+    </>
+  ),
+  download: (
+    <>
+      <path d="M12 4v11M7 10.5l5 5 5-5" />
+      <path d="M5 20h14" />
+    </>
+  ),
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  video: (
+    <>
+      <rect x="3" y="6.5" width="12.5" height="11" rx="2.5" />
+      <path d="m15.5 10.5 5-3v9l-5-3" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" />
+      <circle cx="12" cy="10" r="2.3" />
+    </>
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="0.6" />
     </>
   ),
 };

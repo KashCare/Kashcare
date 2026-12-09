@@ -4106,7 +4106,8 @@ html:has(.kc-home) {
 }
 
 /* ---------- Activity library ---------- */
-.ease-activity-library {
+.ease-activity-library,
+.ka-activities {
   --activity-space-1: 4px;
   --activity-space-2: 8px;
   --activity-space-3: 8px;
@@ -4130,6 +4131,9 @@ html:has(.kc-home) {
   --activity-radius-md: var(--radius-sm);
   --activity-radius-lg: var(--radius-lg);
   --activity-radius-full: var(--radius-full);
+}
+
+.ease-activity-library {
   display: block;
   min-height: 100vh;
   padding-left: var(--workspace-sidebar-width);
@@ -5018,7 +5022,7 @@ html:has(.kc-home) {
   min-height: 40px;
   align-items: center;
   gap: 8px;
-  border: 1px solid #d9d4f7;
+  border: 1px solid var(--kc-primary-border);
   border-radius: 999px;
   color: var(--ease-home-brand) !important;
   font-size: 14px;
@@ -5078,7 +5082,7 @@ html:has(.kc-home) {
   position: relative;
   padding: 28px 30px;
   background:
-    radial-gradient(circle at 100% 0%, #ece7ff 0, transparent 45%),
+    radial-gradient(circle at 100% 0%, var(--kc-primary-soft) 0, transparent 45%),
     var(--ease-home-surface);
 }
 
@@ -5154,7 +5158,7 @@ html:has(.kc-home) {
 
 .ease-dash__ghost-button {
   margin-top: 16px;
-  border: 1px solid #d9d4f7;
+  border: 1px solid var(--kc-primary-border);
   background: var(--ease-home-surface);
   color: var(--ease-home-brand);
 }
@@ -5169,7 +5173,7 @@ html:has(.kc-home) {
 }
 
 .ease-dash__ghost-button:hover {
-  background: #f5f3ff;
+  background: var(--kc-primary-softer);
 }
 
 /* Card shared */
@@ -5215,7 +5219,7 @@ html:has(.kc-home) {
 }
 
 .ease-dash__empty-icon.is-green {
-  background: #e5f4ec;
+  background: var(--kc-success-bg);
   color: var(--ease-app-green);
 }
 
@@ -5287,7 +5291,7 @@ html:has(.kc-home) {
 }
 
 .ease-dash__trust-body b {
-  color: #f5a524;
+  color: #e3a008;
 }
 
 .ease-dash__trust-score {
@@ -5363,7 +5367,7 @@ html:has(.kc-home) {
   gap: 8px;
   margin: 0 22px;
   border-radius: 12px;
-  background: #eef8f2;
+  background: var(--kc-success-bg);
   color: var(--ease-home-text);
   font-size: 13px;
   padding: 10px 14px;
@@ -5434,8 +5438,8 @@ html:has(.kc-home) {
 
 .ease-dash__followup-flag span {
   border-radius: 999px;
-  background: #fff4e0;
-  color: #8a5300;
+  background: var(--kc-warning-bg);
+  color: var(--kc-warning);
   font-size: 12px;
   font-weight: 700;
   padding: 3px 10px;
@@ -5454,7 +5458,7 @@ html:has(.kc-home) {
   margin-top: 14px;
   border: 0;
   border-radius: 10px;
-  background: #f5f3ff;
+  background: var(--kc-primary-softer);
   color: var(--ease-home-brand);
   cursor: pointer;
   font-family: inherit;
@@ -5512,7 +5516,7 @@ html:has(.kc-home) {
   color: #fff;
 }
 
-.ease-dash__followup-actions .is-primary:hover { background: #146c43; }
+.ease-dash__followup-actions .is-primary:hover { background: var(--kc-success); }
 .ease-dash__followup-actions .kc-icon { width: 15px; height: 15px; }
 
 .ease-dash__followup-actions .is-quiet {
@@ -5545,7 +5549,7 @@ html:has(.kc-home) {
   gap: 12px;
   margin: 0 22px 22px;
   border-radius: 16px;
-  background: linear-gradient(135deg, #f3f0fd 0%, #ece7ff 100%);
+  background: linear-gradient(135deg, var(--kc-primary-softer) 0%, var(--kc-primary-soft) 100%);
   padding: 16px;
 }
 
@@ -5589,7 +5593,7 @@ html:has(.kc-home) {
   border: 3px solid #fff;
   border-radius: 50%;
   background: var(--ease-home-gradient);
-  box-shadow: 0 8px 24px rgba(91, 75, 214, 0.35);
+  box-shadow: 0 8px 24px rgba(11, 110, 98, 0.32);
   color: #fff;
   cursor: pointer;
 }

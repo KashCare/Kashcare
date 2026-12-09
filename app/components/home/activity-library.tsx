@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
-import WorkspaceNavigation from "./workspace-navigation";
+import WorkspaceShell from "../workspace/workspace-shell";
+import { Badge, Button, Card, Dialog, Field, PageHeader, toast } from "../ui";
+import { DEMO_TODAY, clientById, formatDate, sampleClients } from "../../lib/demo-data";
+import { demoActions } from "../../lib/demo-store";
+import { addDays, useAssignments } from "../../lib/practice";
 
 type Activity = {
   id: string;
@@ -16,7 +20,7 @@ type Activity = {
   tone: "brand" | "green" | "violet" | "pink";
 };
 
-const activities: Activity[] = [
+export const activities: Activity[] = [
   {
     id: "five-senses",
     title: "Grounding with the five senses",
@@ -92,6 +96,11 @@ export default function ActivityLibrary() {
   const [category, setCategory] = useState("All");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const assignments = useAssignments();
+  const [assigning, setAssigning] = useState<Activity | null>(null);
+  const [assignClient, setAssignClient] = useState(sampleClients[0].id);
+  const [assignDue, setAssignDue] = useState(addDays(DEMO_TODAY, 7));
+  const [assignSaving, setAssignSaving] = useState(false);
   const previewTriggerRef = useRef<HTMLButtonElement>(null);
 
   const filteredActivities = useMemo(() => {
@@ -125,41 +134,27 @@ export default function ActivityLibrary() {
   }, [closePreview, selectedActivity]);
 
   return (
-    <main className="ease-activity-library">
-      <WorkspaceNavigation active="activities" />
-
-      <section className="ease-activity-library__main">
-        <header className="ease-activity-library__header">
-          <label>
-            <Icon name="search" />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search activities"
-              aria-label="Search activities"
-              ref={searchInputRef}
-            />
-          </label>
-          <div className="ease-activity-library__user" aria-label="Signed in as Dr. R. Sharma">
-            <span>DR</span>
-            <strong>Dr. R. Sharma</strong>
-          </div>
-        </header>
-
-        <div className="ease-activity-library__content">
-          <div className="ease-activity-library__title">
-            <div>
-              <p>Practice resources</p>
-              <h1>Activity Library</h1>
-              <span>Browse practical prompts and guided exercises for client sessions.</span>
-            </div>
-            <div className="ease-activity-library__count" aria-label={`${activities.length} sample activities`}>
-              <strong>{activities.length}</strong>
-              <span>sample activities</span>
-            </div>
-          </div>
-
+    <WorkspaceShell active="activities">
+      <div className="ka-container">
+        <PageHeader
+          eyebrow="Clinical tools"
+          title="Worksheets & activities"
+          description="Guided exercises and worksheets to use in session or assign as post-session homework."
+          actions={
+            <label className="ka-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search activities"
+                aria-label="Search activities"
+                ref={searchInputRef}
+              />
+            </label>
+          }
+        />
+        <div className="ease-activity-library__content ka-activities">
           <div className="ease-activity-library__filters" role="group" aria-label="Filter by activity type">
             {categories.map((item) => (
               <button
@@ -231,6 +226,9 @@ export default function ActivityLibrary() {
                   <strong>Facilitation prompt</strong>
                   <p>{selectedActivity.prompt}</p>
                 </div>
+                <Button variant="primary" icon="mail" block onClick={() => setAssigning(selectedActivity)}>
+                  Assign to a client
+                </Button>
                 <p className="ease-activity-preview__note">
                   Sample resource. Adapt activities to the client and use your professional judgement.
                 </p>
@@ -238,8 +236,72 @@ export default function ActivityLibrary() {
             )}
           </div>
         </div>
-      </section>
 
-    </main>
+        <Card
+          title="Assigned to clients"
+          description="Post-session activities and their status."
+          action={<Badge tone="primary">{assignments.filter((item) => item.status === "assigned").length} open</Badge>}
+        >
+          <ul className="ka-list">
+            {assignments.slice(0, 6).map((item) => {
+              const client = clientById(item.clientId);
+              return (
+                <li key={item.id} className="ka-list-row">
+                  <span className="ka-avatar2 ka-avatar2--neutral ka-avatar2--sm" aria-hidden="true">{client?.initials}</span>
+                  <span>
+                    <span className="ka-row-title">{item.title}</span>
+                    <span className="ka-row-sub">{client?.name} · due {formatDate(item.dueOn)}</span>
+                  </span>
+                  <Badge tone={item.status === "completed" ? "success" : item.dueOn < DEMO_TODAY ? "warning" : "neutral"} dot>
+                    {item.status === "completed" ? "Completed" : item.dueOn < DEMO_TODAY ? "Overdue" : "Assigned"}
+                  </Badge>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      </div>
+
+      <Dialog
+        open={assigning !== null}
+        onClose={() => !assignSaving && setAssigning(null)}
+        title="Assign activity"
+        description={assigning ? `${assigning.title} · ${assigning.duration}` : undefined}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setAssigning(null)} disabled={assignSaving}>Cancel</Button>
+            <Button variant="primary" type="submit" form="assign-form" loading={assignSaving}>
+              {assignSaving ? "Assigning…" : "Assign"}
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="assign-form"
+          className="ka-form-grid"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!assigning) return;
+            setAssignSaving(true);
+            window.setTimeout(() => {
+              demoActions.assignWorksheet({ clientId: assignClient, activityId: assigning.id, title: assigning.title, assignedOn: DEMO_TODAY, dueOn: assignDue, status: "assigned" });
+              setAssignSaving(false);
+              setAssigning(null);
+              toast(`Assigned to ${clientById(assignClient)?.name}`);
+            }, 450);
+          }}
+        >
+          <Field label="Client">
+            <select value={assignClient} onChange={(event) => setAssignClient(event.target.value)}>
+              {sampleClients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Complete by">
+            <input type="date" min={DEMO_TODAY} value={assignDue} onChange={(event) => setAssignDue(event.target.value)} />
+          </Field>
+          <p className="ka-muted ka-small is-wide">The client gets a link on WhatsApp. Responses appear on their profile.</p>
+        </form>
+      </Dialog>
+    </WorkspaceShell>
   );
 }

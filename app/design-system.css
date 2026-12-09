@@ -1,0 +1,146 @@
+/* =====================================================================
+   KashCare app design tokens
+   One source of truth for the practitioner workspace. Every app screen
+   (workspace shell, client form, role picker) carries `.kc-app`, which
+   maps the legacy --ease-app-* variables onto these tokens so older
+   components inherit the same palette without being rewritten.
+   The marketing site keeps its own palette.
+   ===================================================================== */
+
+:root {
+  /* Teal primary scale */
+  --kc-teal-50: #f1faf8;
+  --kc-teal-100: #e0f3ef;
+  --kc-teal-200: #bfe5dc;
+  --kc-teal-300: #8fd1c3;
+  --kc-teal-500: #17a08a;
+  --kc-teal-600: #0e8775;
+  --kc-teal-700: #0b6e62;
+  --kc-teal-800: #0a5850;
+  --kc-teal-900: #083e39;
+
+  /* Neutrals (slightly green-grey so they sit with teal) */
+  --kc-bg: #f4f7f6;
+  --kc-surface: #ffffff;
+  /* Data marks: validated for lightness, chroma and 3:1 contrast on white (dataviz validator) */
+  --kc-chart-1: #0f8a7a;
+  --kc-chart-grid: #e6ecea;
+  --kc-surface-2: #f8faf9;
+  --kc-surface-3: #eef3f1;
+  --kc-border: #e1e8e5;
+  --kc-border-strong: #c8d3cf;
+  --kc-text: #13201e;
+  --kc-text-2: #34403d;
+  --kc-text-3: #586663;
+
+  /* Semantic roles */
+  --kc-primary: var(--kc-teal-700);
+  --kc-primary-hover: var(--kc-teal-800);
+  --kc-primary-soft: var(--kc-teal-100);
+  --kc-primary-softer: var(--kc-teal-50);
+  --kc-primary-border: var(--kc-teal-200);
+  --kc-on-primary: #ffffff;
+  --kc-focus: var(--kc-teal-600);
+
+  /* Complementary accent (warm coral) — used sparingly for highlights */
+  --kc-accent: #b9532f;
+  --kc-accent-soft: #fbece5;
+
+  --kc-success: #157347;
+  --kc-success-bg: #e5f4ec;
+  --kc-success-border: #b7e0c8;
+  --kc-warning: #94540a;
+  --kc-warning-bg: #fdf3e0;
+  --kc-warning-border: #f1d39a;
+  --kc-danger: #b42318;
+  --kc-danger-strong: #d92d20;
+  --kc-danger-bg: #fdecea;
+  --kc-danger-border: #f3b4ae;
+  --kc-info: #2f4fb8;
+  --kc-info-bg: #eaf0fd;
+
+  /* Clinical severity scale (always paired with a text label) */
+  --kc-sev-minimal-fg: #146c43;  --kc-sev-minimal-bg: #e3f4ea;  --kc-sev-minimal-bd: #b7e2c8;
+  --kc-sev-mild-fg: #765900;     --kc-sev-mild-bg: #fbf5d9;     --kc-sev-mild-bd: #eedc8a;
+  --kc-sev-moderate-fg: #97480a; --kc-sev-moderate-bg: #fdebd8; --kc-sev-moderate-bd: #f5c28f;
+  --kc-sev-high-fg: #a1360f;     --kc-sev-high-bg: #fbe0d6;     --kc-sev-high-bd: #f2a98e;
+  --kc-sev-severe-fg: #a11a1a;   --kc-sev-severe-bg: #f9dada;   --kc-sev-severe-bd: #f0a5a5;
+
+  /* Shape, space, type, depth, motion */
+  --kc-radius-xs: 6px;
+  --kc-radius-sm: 8px;
+  --kc-radius-md: 12px;
+  --kc-radius-lg: 16px;
+  --kc-radius-xl: 20px;
+  --kc-radius-full: 999px;
+
+  --kc-space-1: 4px;
+  --kc-space-2: 8px;
+  --kc-space-3: 12px;
+  --kc-space-4: 16px;
+  --kc-space-5: 20px;
+  --kc-space-6: 24px;
+  --kc-space-8: 32px;
+  --kc-space-10: 40px;
+
+  --kc-fs-xs: 12px;
+  --kc-fs-sm: 13px;
+  --kc-fs-base: 14px;
+  --kc-fs-md: 15px;
+  --kc-fs-lg: 17px;
+  --kc-fs-xl: 20px;
+  --kc-fs-2xl: 26px;
+  --kc-fs-3xl: 32px;
+
+  --kc-shadow-xs: 0 1px 2px rgba(16, 32, 30, 0.05);
+  --kc-shadow-sm: 0 1px 3px rgba(16, 32, 30, 0.07), 0 1px 2px rgba(16, 32, 30, 0.04);
+  --kc-shadow-md: 0 8px 24px rgba(16, 32, 30, 0.08);
+  --kc-shadow-lg: 0 24px 60px rgba(16, 32, 30, 0.18);
+
+  --kc-ease: cubic-bezier(0.2, 0, 0, 1);
+  --kc-duration: 160ms;
+
+  --kc-sidebar-wide: 244px;
+  --kc-sidebar-rail: 76px;
+  --kc-header-height: 68px;
+}
+
+/* Map legacy variables onto the tokens for every app screen. */
+.kc-app {
+  --ease-app-bg: var(--kc-bg);
+  --ease-app-bg-soft: var(--kc-surface-2);
+  --ease-app-surface: var(--kc-surface);
+  --ease-app-surface-muted: var(--kc-surface-3);
+  --ease-app-surface-soft: var(--kc-surface-3);
+  --ease-app-text: var(--kc-text);
+  --ease-app-text-secondary: var(--kc-text-2);
+  --ease-app-text-muted: var(--kc-text-3);
+  --ease-app-brand: var(--kc-primary);
+  --ease-app-purple: var(--kc-primary-hover);
+  --ease-app-green: var(--kc-success);
+  --ease-app-violet: var(--kc-focus);
+  --ease-app-pink: var(--kc-accent);
+  --ease-app-border: var(--kc-border);
+  --shadow-md: var(--kc-shadow-sm);
+  --workspace-sidebar-width: var(--kc-sidebar-wide);
+  background: var(--kc-bg);
+  color: var(--kc-text);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (max-width: 1199px) {
+  .kc-app {
+    --workspace-sidebar-width: var(--kc-sidebar-rail);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kc-app *,
+  .kc-app *::before,
+  .kc-app *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

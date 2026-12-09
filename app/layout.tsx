@@ -3,6 +3,9 @@ import { Geist } from "next/font/google";
 import "./globals.css";
 import "./home.css";
 import "./auth.css";
+import "./workspace.css";
+import "./design-system.css";
+import "./ui.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
