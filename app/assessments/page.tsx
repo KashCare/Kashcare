@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../components/home/icons";
+import WorkspaceNavigation from "../components/home/workspace-navigation";
 
 type Assessment = {
   name: string;
@@ -28,6 +28,45 @@ export default function AssessmentsPage() {
   const [category, setCategory] = useState("All");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [selected, setSelected] = useState<Assessment | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const dialogCloseRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!selected) return;
+
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const closeDialog = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelected(null);
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), a[href], input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable?.length) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    dialogCloseRef.current?.focus();
+    document.addEventListener("keydown", closeDialog);
+    return () => {
+      document.removeEventListener("keydown", closeDialog);
+      previousFocus?.focus();
+    };
+  }, [selected]);
 
   const categories = ["All", "Anxiety", "Depression", "Wellbeing", "Stress", "Progress"];
   const filtered = useMemo(() => {
@@ -40,21 +79,7 @@ export default function AssessmentsPage() {
 
   return (
     <main className="ease-assessments">
-      <aside className="ease-assessments__sidebar">
-        <Link className="ease-assessments__brand" href="/dashboard" aria-label="KashCare dashboard">
-          <span>K</span>
-          <strong>KashCare</strong>
-        </Link>
-        <nav aria-label="Assessment workspace navigation">
-          <Link href="/dashboard"><Icon name="chart" />Home</Link>
-          <Link href="/calendar"><Icon name="calendar" />Calendar</Link>
-          <Link href="/assessments" className="is-active" aria-current="page"><Icon name="notes" />Assessments</Link>
-        </nav>
-        <Link className="ease-assessments__profile" href="/dashboard">
-          <span>DR</span>
-          <p><strong>Dr. R. Sharma</strong><small>Practitioner</small></p>
-        </Link>
-      </aside>
+      <WorkspaceNavigation active="assessments" />
 
       <section className="ease-assessments__main">
         <header className="ease-assessments__header">
@@ -145,8 +170,22 @@ export default function AssessmentsPage() {
         <div className="ease-assessment-dialog-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setSelected(null);
         }}>
-          <section className="ease-assessment-dialog" role="dialog" aria-modal="true" aria-labelledby="assessment-dialog-title">
-            <button type="button" className="ease-assessment-dialog__close" aria-label="Close assessment details" onClick={() => setSelected(null)}>×</button>
+          <section
+            ref={dialogRef}
+            className="ease-assessment-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="assessment-dialog-title"
+          >
+            <button
+              ref={dialogCloseRef}
+              type="button"
+              className="ease-assessment-dialog__close"
+              aria-label="Close assessment details"
+              onClick={() => setSelected(null)}
+            >
+              ×
+            </button>
             <span className={`ease-assessment-card__mark is-${selected.tone}`} aria-hidden="true">{selected.shortName.slice(0, 2)}</span>
             <p>{selected.category}</p>
             <h2 id="assessment-dialog-title">{selected.name} ({selected.shortName})</h2>
@@ -162,12 +201,6 @@ export default function AssessmentsPage() {
         </div>
       )}
 
-      <nav className="ease-assessments__bottom-nav" aria-label="Application navigation">
-        <Link href="/dashboard"><Icon name="chart" /><span>Home</span></Link>
-        <Link href="/calendar"><Icon name="calendar" /><span>Schedule</span></Link>
-        <Link href="/assessments" className="is-active" aria-current="page"><Icon name="notes" /><span>Assessments</span></Link>
-        <Link href="/#faq"><span className="ease-assessments__help">?</span><span>Help</span></Link>
-      </nav>
     </main>
   );
 }

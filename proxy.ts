@@ -6,6 +6,7 @@ const protectedPaths = [
   "/dashboard",
   "/calendar",
   "/assessments",
+  "/activity-library",
   "/clinic",
   "/portal",
   "/reset-password",

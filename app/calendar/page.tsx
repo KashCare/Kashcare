@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { Icon } from "../components/home/icons";
+import WorkspaceNavigation from "../components/home/workspace-navigation";
 
 const hours = [
   "8am", "9am", "10am", "11am", "12pm", "1pm", "2pm", "3pm", "4pm", "5pm", "6pm",
@@ -51,6 +50,7 @@ export default function CalendarPage() {
 
   return (
     <main className="ease-calendar">
+      <WorkspaceNavigation active="schedule" />
       <header className="ease-calendar__header">
         <button
           type="button"
@@ -191,12 +191,6 @@ export default function CalendarPage() {
         </div>
       )}
 
-      <nav className="ease-calendar__bottom-nav" aria-label="Application navigation">
-        <Link href="/dashboard"><Icon name="chart" /><span>Home</span></Link>
-        <Link href="/calendar" className="is-active" aria-current="page"><Icon name="calendar" /><span>Schedule</span></Link>
-        <Link href="/assessments"><Icon name="notes" /><span>Assessments</span></Link>
-        <Link href="/#faq"><span className="ease-calendar__more">?</span><span>Help</span></Link>
-      </nav>
     </main>
   );
 }

@@ -2,24 +2,43 @@
 @import "tailwindcss";
 
 :root {
-  --color-bg: #E7F9EE;
-  --color-surface: #FFFFFF;
-  --color-text: #0A0A0A;
-  --color-link: #0000EE;
-  --color-muted: #555555;
-  --color-secondary: #8A8A8E;
-  --color-accent-purple: #8349B7;
-  --color-accent-violet: #7C3AED;
-  --color-accent-green: #059669;
-  --color-accent-teal: #0D9488;
-  --color-accent-leaf: #1FAA59;
-  --color-accent-whatsapp: #25D366;
-  --color-border: #E8E8E8;
+  --ease-app-bg: #F0F0F0;
+  --ease-app-bg-soft: #F8F9FA;
+  --ease-app-surface: #FFFFFF;
+  --ease-app-surface-muted: #E9E9E9;
+  --ease-app-surface-soft: #E9ECEF;
+  --ease-app-text: #212529;
+  --ease-app-text-secondary: #444444;
+  --ease-app-text-muted: #4B4B4B;
+  --ease-app-brand: #5B4BD6;
+  --ease-app-purple: #8349B7;
+  --ease-app-green: #198754;
+  --ease-app-violet: #7B6AF0;
+  --ease-app-pink: #B95BC5;
+  --ease-app-border: #DEE2E6;
+  --color-bg: var(--ease-app-bg);
+  --color-surface: var(--ease-app-surface);
+  --color-text: var(--ease-app-text);
+  --color-link: var(--ease-app-brand);
+  --color-muted: var(--ease-app-text-secondary);
+  --color-secondary: var(--ease-app-text-muted);
+  --color-accent-purple: var(--ease-app-purple);
+  --color-accent-violet: var(--ease-app-violet);
+  --color-accent-green: var(--ease-app-brand);
+  --color-accent-teal: var(--ease-app-violet);
+  --color-accent-leaf: var(--ease-app-green);
+  --color-accent-whatsapp: var(--ease-app-green);
+  --color-border: var(--ease-app-border);
   --font-sans: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  --workspace-sidebar-width: 76px;
+  --workspace-mobile-nav-height: 72px;
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --radius-xs: 6px;
   --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
   --radius-full: 999px;
   --text-xs: 12px;
   --text-sm: 14px;
@@ -41,8 +60,8 @@
   --space-15: 54px;
   --shadow-sm: rgba(131, 73, 183, 0.22) 0px 0px 0px 1.5px inset;
   --shadow-md: rgba(0, 0, 0, 0.06) 0px 2px 12px 0px;
-  --shadow-lg: rgba(37, 211, 102, 0.32) 0px 6px 18px 0px;
-  --shadow-xl: rgba(186, 91, 196, 0.3) 0px 10px 24px 0px;
+  --shadow-lg: rgba(91, 75, 214, 0.18) 0px 6px 18px 0px;
+  --shadow-xl: rgba(49, 27, 120, 0.18) 0px 8px 28px 0px;
 }
 
 * {
@@ -51,10 +70,10 @@
 
 body {
   margin: 0;
-  background: var(--background);
-  color: var(--text);
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 14px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
 }
 
 button {

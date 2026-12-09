@@ -17,7 +17,8 @@ export type IconName =
   | "spark"
   | "bell"
   | "mail"
-  | "alert";
+  | "alert"
+  | "search";
 
 const art: Record<IconName, ReactNode> = {
   calendar: (
@@ -114,6 +115,12 @@ const art: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7.5v5.5M12 16.5h.01" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="10.8" cy="10.8" r="6.8" />
+      <path d="m16 16 4.5 4.5" />
     </>
   ),
 };
