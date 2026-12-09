@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Icon } from "./icons";
 
 const appointments = [
@@ -9,22 +11,57 @@ const appointments = [
 ];
 
 export default function PracticeDashboard() {
+  const router = useRouter();
+  const [activeNav, setActiveNav] = useState("Home");
+  const [query, setQuery] = useState("");
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showNewMenu, setShowNewMenu] = useState(false);
+  const [toast, setToast] = useState("");
+
+  const navItems = [
+    { label: "Home", icon: "chart" as const },
+    { label: "Calendar", icon: "calendar" as const, href: "/calendar" },
+    { label: "Clients", icon: "clients" as const },
+    { label: "Assessments", icon: "notes" as const, href: "/assessments" },
+    { label: "Reports", icon: "chart" as const },
+    { label: "Billing", icon: "rupee" as const },
+  ];
+
+  function chooseNav(label: string, href?: string) {
+    setActiveNav(label);
+    setToast(href ? "" : `${label} view selected`);
+    if (href) router.push(href);
+  }
+
   return (
     <div className="kc-dashboard" aria-label="Illustrative KashCare practice dashboard">
       <aside className="kc-dashboard__sidebar">
         <div className="kc-dashboard__brand"><span>K</span><strong>KashCare</strong></div>
         <nav aria-label="Illustrative dashboard navigation">
-          <button type="button" className="is-active"><Icon name="chart" />Home</button>
-          <button type="button"><Icon name="calendar" />Calendar</button>
-          <button type="button"><Icon name="clients" />Clients</button>
-          <button type="button"><Icon name="notes" />Assessments</button>
-          <button type="button"><Icon name="chart" />Reports</button>
-          <button type="button"><Icon name="rupee" />Billing</button>
+          {navItems.map((item) => (
+            <button
+              type="button"
+              key={item.label}
+              className={activeNav === item.label ? "is-active" : undefined}
+              aria-current={activeNav === item.label ? "page" : undefined}
+              onClick={() => chooseNav(item.label, item.href)}
+            >
+              <Icon name={item.icon} />
+              {item.label}
+            </button>
+          ))}
         </nav>
         <div className="kc-dashboard__profile">
           <span>DR</span>
           <p><strong>Dr. R. Sharma</strong><small>Practitioner</small></p>
-          <button type="button" aria-label="Open practitioner menu">•••</button>
+          <button type="button" aria-label="Open practitioner menu" aria-expanded={showProfileMenu} onClick={() => setShowProfileMenu((open) => !open)}>•••</button>
+          {showProfileMenu && (
+            <div className="kc-dashboard__profile-menu" role="menu">
+              <button type="button" role="menuitem" onClick={() => setToast("Profile settings selected")}>Profile settings</button>
+              <button type="button" role="menuitem" onClick={() => router.push("/api/demo-logout")}>Exit demo</button>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -32,12 +69,26 @@ export default function PracticeDashboard() {
         <header className="kc-dashboard__topbar">
           <label className="kc-dashboard__search">
             <Icon name="mail" />
-            <input aria-label="Search clients and appointments" placeholder="Search clients, appointments..." />
+            <input aria-label="Search clients and appointments" placeholder="Search clients, appointments..." value={query} onChange={(event) => setQuery(event.target.value)} />
           </label>
           <div className="kc-dashboard__top-actions">
-            <button type="button" className="kc-dashboard__icon-button" aria-label="Notifications"><Icon name="bell" /></button>
-            <button type="button" className="kc-dashboard__new-button"><span>+</span> New</button>
+            <button type="button" className="kc-dashboard__icon-button" aria-label="Notifications" aria-expanded={showNotifications} onClick={() => setShowNotifications((open) => !open)}><Icon name="bell" /></button>
+            <button type="button" className="kc-dashboard__new-button" aria-expanded={showNewMenu} onClick={() => setShowNewMenu((open) => !open)}><span>+</span> New</button>
             <span className="kc-dashboard__avatar">DS</span>
+            {showNotifications && (
+              <div className="kc-dashboard__popover kc-dashboard__notifications" role="dialog" aria-label="Notifications">
+                <strong>Notifications</strong>
+                <p>Riya Kapoor checked in.</p>
+                <p>3 follow-ups are due this week.</p>
+              </div>
+            )}
+            {showNewMenu && (
+              <div className="kc-dashboard__popover kc-dashboard__new-menu" role="menu" aria-label="Create new">
+                <button type="button" role="menuitem" onClick={() => setToast("New client form selected")}>New client</button>
+                <button type="button" role="menuitem" onClick={() => router.push("/calendar")}>New appointment</button>
+                <button type="button" role="menuitem" onClick={() => setToast("Assessment selected")}>New assessment</button>
+              </div>
+            )}
           </div>
         </header>
 
@@ -85,6 +136,13 @@ export default function PracticeDashboard() {
             <p><strong>Recent assessment reports</strong><small>PHQ-9 trend reviewed for 4 clients this week</small></p>
             <em>Clinical review</em>
           </div>
+
+          {toast && (
+            <p className="kc-dashboard__toast" role="status" aria-live="polite">
+              {toast}
+              <button type="button" aria-label="Dismiss message" onClick={() => setToast("")}>×</button>
+            </p>
+          )}
         </div>
       </div>
     </div>

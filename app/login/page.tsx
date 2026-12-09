@@ -7,7 +7,7 @@ import { createClient } from "@/src/lib/supabase/client";
 
 function getSafeReturnTo() {
   const candidate = new URLSearchParams(window.location.search).get("next");
-  if (!candidate) return "/";
+  if (!candidate) return "/dashboard";
 
   try {
     const destination = new URL(candidate, window.location.origin);
@@ -15,10 +15,10 @@ function getSafeReturnTo() {
       return `${destination.pathname}${destination.search}${destination.hash}`;
     }
   } catch {
-    return "/";
+    return "/dashboard";
   }
 
-  return "/";
+  return "/dashboard";
 }
 
 function LoginForm() {

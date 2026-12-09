@@ -1,109 +1,90 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon, LeafMark, type IconName } from "./components/home/icons";
 import PracticeDashboard from "./components/home/practice-dashboard";
-import ClientProfilePreview from "./components/home/client-profile-preview";
 import WorkflowTabs from "./components/home/workflow-tabs";
-import PricingToggle from "./components/home/pricing-toggle";
 
-const navLinks = [
-  ["Practice", "#practice"],
-  ["Clinical intelligence", "#clinical-intelligence"],
-  ["For professionals", "#audiences"],
-  ["Pricing", "#pricing"],
+export const metadata: Metadata = {
+  title: "KashCare | Practice management for mental healthcare",
+  description:
+    "A calmer workspace for mental health professionals to organise practice workflows, appointments, client care and assessments.",
+};
+
+const navigation = [
+  ["Product", "#product"],
+  ["How it works", "#workflow"],
+  ["Who it is for", "#audiences"],
+  ["FAQs", "#faq"],
 ] as const;
 
-const practiceFeatures: { icon: IconName; title: string; text: string; points: string[] }[] = [
+const features: { icon: IconName; title: string; description: string }[] = [
   {
     icon: "calendar",
-    title: "Bookings",
-    text: "Make scheduling effortless for you and your clients.",
-    points: ["Calendar and availability", "Appointment status tracking", "Reminders and client booking"],
+    title: "Appointments that stay organised",
+    description:
+      "Keep availability, upcoming sessions and follow-up reminders together in one view.",
+  },
+  {
+    icon: "clients",
+    title: "Client workflows in context",
+    description:
+      "Bring profiles, session history and practice tasks into a considered workspace.",
   },
   {
     icon: "notes",
-    title: "Sessions",
-    text: "Keep session history and documentation connected.",
-    points: ["Structured session records", "Previous and upcoming sessions", "Session notes and history"],
-  },
-  {
-    icon: "bell",
-    title: "Follow-ups",
-    text: "Maintain continuity of care without loose ends.",
-    points: ["Scheduled follow-ups", "Pending reminder tracking", "Follow-up status and history"],
-  },
-  {
-    icon: "rupee",
-    title: "Billing",
-    text: "Stay clear on payments and practice revenue.",
-    points: ["Professional invoices", "Payment and dues tracking", "Billing history and revenue"],
-  },
-];
-
-const clinicalFeatures: { icon: IconName; title: string; text: string; points: string[] }[] = [
-  {
-    icon: "notes",
-    title: "Psychological assessment tools",
-    text: "Organise validated tools and client assessments in one place.",
-    points: ["GAD-7 and PHQ-9", "Digital administration", "Client-wise history and score tracking"],
-  },
-  {
-    icon: "spark",
-    title: "Automated analysis",
-    text: "Turn assessment scores into clear, reviewable summaries.",
-    points: ["Automated score calculation", "Severity ranges where validated", "Changes across repeated assessments"],
+    title: "Assessments with practitioner review",
+    description:
+      "Keep assessment workflows easy to find, with results intended to support professional judgement.",
   },
   {
     icon: "chart",
-    title: "Comprehensive reports",
-    text: "Create structured reports for clinical review.",
-    points: ["Scores and interpretations", "Visual comparisons", "PDF export where supported"],
-  },
-  {
-    icon: "clients",
-    title: "Clinical recommendations",
-    text: "Support preparation and treatment planning with reviewable insights.",
-    points: ["Evidence-informed suggestions", "Areas for further exploration", "Practitioner review and approval"],
+    title: "A clearer view of your practice",
+    description:
+      "Review appointments, follow-ups and activity from a focused practice overview.",
   },
 ];
 
-const audiences: { icon: IconName; title: string; text: string }[] = [
+const audiences: { icon: IconName; title: string; description: string }[] = [
   {
     icon: "clients",
-    title: "Independent psychologists & counsellors",
-    text: "Build a clear, organised practice with client, session and assessment workflows in one calm workspace.",
+    title: "Independent practitioners",
+    description:
+      "A connected place to organise clients, sessions and the details around your practice.",
   },
   {
     icon: "team",
-    title: "Mental health clinics",
-    text: "Coordinate practitioners, appointments, client records and practice operations from a shared view.",
+    title: "Clinics and care teams",
+    description:
+      "A shared workspace concept for coordinating practitioners and day-to-day operations.",
   },
   {
     icon: "school",
-    title: "Therapists & mental health professionals",
-    text: "Support individual and institutional care with structured tools that adapt to the way you work.",
+    title: "Schools and institutions",
+    description:
+      "Flexible workflows for counselling and student wellbeing teams.",
   },
 ];
 
 const faqs = [
   {
-    q: "Is KashCare only for appointment booking?",
-    a: "No. Booking is one part of a broader practice system that also includes sessions, follow-ups, billing, assessments, progress tracking and clinical reports.",
+    question: "Who is KashCare designed for?",
+    answer:
+      "KashCare is designed for mental health professionals, independent practices, clinics and institutional wellbeing teams.",
   },
   {
-    q: "Can it support individual practitioners and clinics?",
-    a: "Yes. KashCare is designed for independent professionals as well as clinics that need shared calendars and team workflows.",
+    question: "Can I explore the workspace before signing up?",
+    answer:
+      "Yes. The product preview on this page uses sample information and is available without an account.",
   },
   {
-    q: "Does KashCare diagnose or prescribe medication?",
-    a: "No. Assessment outputs and recommendations are decision-support information for practitioner review and do not replace professional clinical judgement.",
+    question: "Does KashCare provide diagnoses or treatment recommendations?",
+    answer:
+      "No. Assessment information is intended to support practitioner review and does not replace professional judgement or constitute a diagnosis.",
   },
   {
-    q: "Are assessment tools and reports available now?",
-    a: "The homepage describes the product direction. Specific assessment tools, report exports and integrations may be planned or in phased implementation.",
-  },
-  {
-    q: "How is client information protected?",
-    a: "The application uses secure authentication and session handling. Data access and retention must be configured and reviewed before real client information is added.",
+    question: "Can I use the demo with real client information?",
+    answer:
+      "No. The demo contains illustrative information only. Review your workspace configuration and applicable privacy requirements before entering real client data.",
   },
 ];
 
@@ -117,15 +98,19 @@ export default function Home() {
             KashCare
           </Link>
           <div className="kc-nav__links">
-            {navLinks.map(([label, href]) => <a key={href} href={href}>{label}</a>)}
+            {navigation.map(([label, href]) => (
+              <a key={href} href={href}>{label}</a>
+            ))}
           </div>
           <div className="kc-nav__actions">
             <Link className="kc-nav__signin" href="/login">Sign in</Link>
-            <Link className="kc-btn kc-btn--primary kc-btn--sm" href="/signup">Get started</Link>
+            <Link className="kc-btn kc-btn--primary kc-btn--sm" href="/signup">Create account</Link>
             <details className="kc-nav__menu">
               <summary aria-label="Open menu"><span /><span /></summary>
               <div className="kc-nav__sheet">
-                {navLinks.map(([label, href]) => <a key={href} href={href}>{label}</a>)}
+                {navigation.map(([label, href]) => (
+                  <a key={href} href={href}>{label}</a>
+                ))}
                 <Link href="/login">Sign in</Link>
               </div>
             </details>
@@ -136,39 +121,46 @@ export default function Home() {
       <main>
         <section className="kc-hero">
           <div className="kc-wrap kc-hero__copy">
-            <span className="kc-pill"><span className="kc-pill__dot" />Practice management &amp; clinical intelligence</span>
-            <h1 className="kc-h1">Run your practice smarter. <span className="kc-grad-text">Deliver care with greater clarity.</span></h1>
+            <span className="kc-pill">
+              <span className="kc-pill__dot" />
+              Practice management for mental healthcare
+            </span>
+            <h1 className="kc-h1">
+              Make more room for care.{" "}
+              <span className="kc-grad-text">We&apos;ll help organise the rest.</span>
+            </h1>
             <p className="kc-hero__sub">
-              Everything you need to manage clients, streamline appointments, conduct psychological assessments,
-              generate insightful reports, and support informed clinical decisions — <strong>all in one place.</strong>
+              Bring appointments, client workflows, follow-ups and practice
+              activity into one calm workspace built for mental health professionals.
             </p>
             <div className="kc-hero__ctas">
               <Link className="kc-btn kc-btn--primary kc-btn--lg" href="/signup">
-                Get started <Icon name="arrow" className="kc-btn__arrow" />
+                Create your workspace <Icon name="arrow" className="kc-btn__arrow" />
               </Link>
-              <a className="kc-btn kc-btn--ghost kc-btn--lg" href="#features">Explore features</a>
+              <a className="kc-btn kc-btn--ghost kc-btn--lg" href="#product">
+                Explore the product
+              </a>
             </div>
             <ul className="kc-hero__trust">
-              <li><Icon name="check" />One connected workspace</li>
-              <li><Icon name="check" />Built for mental health professionals</li>
-              <li><Icon name="check" />Illustrative product preview</li>
+              <li><Icon name="check" />For practitioners and care teams</li>
+              <li><Icon name="check" />Sample workspace preview</li>
+              <li><Icon name="check" />Professional judgement stays central</li>
             </ul>
           </div>
-
-          <div className="kc-hero__visual">
+          <div className="kc-hero__visual" id="product">
             <PracticeDashboard />
           </div>
         </section>
 
-        <section className="kc-strip" aria-label="Who KashCare is for">
+        <section className="kc-strip" aria-label="Designed for care teams">
           <div className="kc-wrap">
-            <p>Built for mental health professionals</p>
+            <p>A workspace for the people behind better care</p>
             <ul>
               <li><Icon name="clients" />Psychologists</li>
               <li><Icon name="notes" />Counsellors</li>
               <li><Icon name="spark" />Therapists</li>
               <li><Icon name="team" />Clinics</li>
-              <li><Icon name="school" />Schools &amp; universities</li>
+              <li><Icon name="school" />Institutions</li>
             </ul>
           </div>
         </section>
@@ -176,169 +168,96 @@ export default function Home() {
         <section className="kc-section" id="practice">
           <div className="kc-wrap">
             <div className="kc-head kc-head--center">
-              <span className="kc-eyebrow">Practice management</span>
-              <h2 className="kc-h2">Your entire practice, organised in one place.</h2>
-              <p className="kc-lead">Spend less time managing administrative tasks and more time focusing on your clients.</p>
+              <span className="kc-eyebrow">One connected workspace</span>
+              <h2 className="kc-h2">Less time switching tools. More clarity in your day.</h2>
+              <p className="kc-lead">
+                Keep the moving parts of your practice together, so important
+                details are easier to find when you need them.
+              </p>
             </div>
             <div className="kc-feature-cards kc-feature-cards--4">
-              {practiceFeatures.map((feature) => (
+              {features.map((feature) => (
                 <article className="kc-feature-card" key={feature.title}>
                   <span className="kc-feature-card__icon"><Icon name={feature.icon} /></span>
                   <h3>{feature.title}</h3>
-                  <p>{feature.text}</p>
-                  <ul className="kc-checks">
-                    {feature.points.map((point) => <li key={point}><Icon name="check" />{point}</li>)}
-                  </ul>
+                  <p>{feature.description}</p>
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="kc-section kc-section--tint" id="features">
+        <section className="kc-section kc-section--tint" id="workflow">
           <div className="kc-wrap">
             <div className="kc-head kc-head--center">
-              <span className="kc-eyebrow">A connected workflow</span>
-              <h2 className="kc-h2">Every practice detail, moving in one direction.</h2>
+              <span className="kc-eyebrow">How it works</span>
+              <h2 className="kc-h2">A thoughtful flow from booking to follow-up.</h2>
+              <p className="kc-lead">
+                Explore an illustrative workflow. Demo details are not real client records.
+              </p>
             </div>
             <WorkflowTabs />
           </div>
         </section>
 
-        <section className="kc-section" id="clinical-intelligence">
+        <section className="kc-section" id="audiences">
           <div className="kc-wrap">
             <div className="kc-head kc-head--center">
-              <span className="kc-eyebrow">Clinical intelligence</span>
-              <h2 className="kc-h2">Go beyond practice management. Bring intelligence into your clinical workflow.</h2>
-              <p className="kc-lead">Access psychological assessment tools, automated scoring, structured analysis and comprehensive reports to support your clinical work.</p>
-            </div>
-            <div className="kc-feature-cards kc-feature-cards--4">
-              {clinicalFeatures.map((feature) => (
-                <article className="kc-feature-card kc-feature-card--clinical" key={feature.title}>
-                  <span className="kc-feature-card__icon"><Icon name={feature.icon} /></span>
-                  <h3>{feature.title}</h3>
-                  <p>{feature.text}</p>
-                  <ul className="kc-checks">
-                    {feature.points.map((point) => <li key={point}><Icon name="check" />{point}</li>)}
-                  </ul>
-                </article>
-              ))}
-            </div>
-            <p className="kc-clinical-note">
-              <Icon name="shield" />
-              Insights and recommendations are decision-support information for practitioner review, not autonomous diagnosis, prescriptions or a replacement for professional clinical judgement.
-            </p>
-          </div>
-        </section>
-
-        <section className="kc-section kc-section--tint" id="clients">
-          <div className="kc-wrap kc-feature">
-            <div className="kc-feature__copy">
-              <span className="kc-eyebrow">Client management</span>
-              <h2 className="kc-h2">Every client. Every session. Every milestone.</h2>
-              <p className="kc-lead">Keep client history, documentation and progress connected in a clear, secure profile.</p>
-              <ul className="kc-checks">
-                <li><Icon name="check" />Centralised client profiles</li>
-                <li><Icon name="check" />Session and assessment history</li>
-                <li><Icon name="check" />Notes, milestones and follow-ups</li>
-                <li><Icon name="check" />Client progress tracking</li>
-              </ul>
-            </div>
-            <ClientProfilePreview />
-          </div>
-        </section>
-
-        <section className="kc-section" id="analytics">
-          <div className="kc-wrap kc-feature kc-feature--reverse">
-            <div className="kc-insight">
-              <div className="kc-insight__head"><span>Practice analytics</span><em>Illustrative data</em></div>
-              <div className="kc-insight__kpis">
-                <div><small>Total clients</small><strong>128</strong><span className="up">+8 this month</span></div>
-                <div><small>Sessions</small><strong>64</strong><span className="up">+12%</span></div>
-                <div><small>Revenue</small><strong>₹1.1L</strong><span className="up">+8%</span></div>
-              </div>
-              <div className="kc-analytics-grid">
-                <div>
-                  <small>Client progress</small>
-                  <div className="kc-mini-bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
-                </div>
-                <div>
-                  <small>Practice activity</small>
-                  <div className="kc-donut" aria-hidden="true"><span>82%</span></div>
-                </div>
-              </div>
-            </div>
-            <div className="kc-feature__copy">
-              <span className="kc-eyebrow">Smart dashboard &amp; analytics</span>
-              <h2 className="kc-h2">See your practice at a glance.</h2>
-              <p className="kc-lead">Understand capacity, follow-ups, revenue and client progress through a focused practice overview.</p>
-              <ul className="kc-checks">
-                <li><Icon name="check" />New and active clients</li>
-                <li><Icon name="check" />Upcoming and completed sessions</li>
-                <li><Icon name="check" />Pending follow-ups and monthly revenue</li>
-                <li><Icon name="check" />Assessment and progress analytics</li>
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <section className="kc-section kc-section--tint" id="audiences">
-          <div className="kc-wrap">
-            <div className="kc-head kc-head--center">
-              <span className="kc-eyebrow">Who KashCare is for</span>
-              <h2 className="kc-h2">For individual professionals and connected clinics.</h2>
+              <span className="kc-eyebrow">Who it is for</span>
+              <h2 className="kc-h2">Built around the way care teams work.</h2>
             </div>
             <div className="kc-audience-cards">
               {audiences.map((audience) => (
                 <article className="kc-audience-card" key={audience.title}>
                   <span><Icon name={audience.icon} /></span>
                   <h3>{audience.title}</h3>
-                  <p>{audience.text}</p>
-                  <Link className="kc-link" href="/signup">Get started <Icon name="arrow" /></Link>
+                  <p>{audience.description}</p>
+                  <Link className="kc-link" href="/signup">
+                    Get started <Icon name="arrow" />
+                  </Link>
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="kc-section" id="privacy">
+        <section className="kc-section kc-section--tint" id="privacy">
           <div className="kc-wrap kc-privacy">
             <div>
-              <span className="kc-eyebrow">Privacy &amp; security</span>
-              <h2 className="kc-h2">Your clients&apos; trust comes first.</h2>
+              <span className="kc-eyebrow">Carefully considered</span>
+              <h2 className="kc-h2">Trust begins with clear boundaries.</h2>
+              <p className="kc-lead">
+                KashCare keeps professional review at the centre of clinical workflows.
+              </p>
             </div>
             <div className="kc-privacy__points">
-              <article><Icon name="shield" /><div><h3>Confidential client records</h3><p>Organise sensitive information with care and clear access boundaries.</p></div></article>
-              <article><Icon name="lock" /><div><h3>Secure authentication</h3><p>Use secure sign-in and session handling across your practice.</p></div></article>
-              <article><Icon name="team" /><div><h3>Role-based access</h3><p>Control the information available to practitioners and team members.</p></div></article>
-              <p className="kc-fineprint">Only verified application capabilities are described here. No certification or regulatory compliance claim is made.</p>
+              <article>
+                <Icon name="shield" />
+                <div><h3>Practitioner-led decisions</h3><p>Tools are there to support professional work, not replace it.</p></div>
+              </article>
+              <article>
+                <Icon name="lock" />
+                <div><h3>Secure sign-in</h3><p>Accounts use secure authentication and session handling.</p></div>
+              </article>
+              <p className="kc-fineprint">
+                The preview contains sample data only. No certification or regulatory compliance claim is made.
+              </p>
             </div>
-          </div>
-        </section>
-
-        <section className="kc-section kc-section--tint" id="pricing">
-          <div className="kc-wrap">
-            <div className="kc-head kc-head--center">
-              <span className="kc-eyebrow">Pricing</span>
-              <h2 className="kc-h2">Simple plans for every practice.</h2>
-              <p className="kc-lead">We are finalising pricing for individual practices and clinics.</p>
-            </div>
-            <PricingToggle />
           </div>
         </section>
 
         <section className="kc-section" id="faq">
           <div className="kc-wrap kc-faq">
             <div className="kc-head">
-              <span className="kc-eyebrow">FAQ</span>
+              <span className="kc-eyebrow">FAQs</span>
               <h2 className="kc-h2">Questions, answered.</h2>
-              <p className="kc-lead">Clear answers for practitioners evaluating KashCare.</p>
+              <p className="kc-lead">A few things to know before you get started.</p>
             </div>
             <div className="kc-faq__list">
               {faqs.map((faq) => (
-                <details className="kc-faq__item" key={faq.q}>
-                  <summary>{faq.q}<span className="kc-faq__chev" aria-hidden="true" /></summary>
-                  <p>{faq.a}</p>
+                <details className="kc-faq__item" key={faq.question}>
+                  <summary>{faq.question}<span className="kc-faq__chev" aria-hidden="true" /></summary>
+                  <p>{faq.answer}</p>
                 </details>
               ))}
             </div>
@@ -348,13 +267,16 @@ export default function Home() {
         <section className="kc-section kc-section--tight">
           <div className="kc-wrap">
             <div className="kc-cta">
-              <h2>Everything your practice needs, all in one place.</h2>
-              <p>From appointments and billing to assessments and clinical insights, bring your entire practice together.</p>
+              <h2>Make your practice easier to manage.</h2>
+              <p>Start with a workspace designed to bring the day together.</p>
               <div className="kc-hero__ctas">
-                <Link className="kc-btn kc-btn--light kc-btn--lg" href="/signup">Get started <Icon name="arrow" /></Link>
-                <a className="kc-btn kc-btn--outline-light kc-btn--lg" href="#features">Explore KashCare</a>
+                <Link className="kc-btn kc-btn--light kc-btn--lg" href="/signup">
+                  Create account <Icon name="arrow" />
+                </Link>
+                <Link className="kc-btn kc-btn--outline-light kc-btn--lg" href="/login">
+                  Sign in
+                </Link>
               </div>
-              <strong>Manage your practice. Understand your clients. Make every session count.</strong>
             </div>
           </div>
         </section>
@@ -363,15 +285,19 @@ export default function Home() {
       <footer className="kc-footer">
         <div className="kc-wrap kc-footer__grid">
           <div className="kc-footer__brand">
-            <Link className="kc-logo" href="/"><span className="kc-logo__mark"><LeafMark /></span>KashCare</Link>
-            <p>A practice management and clinical intelligence platform for mental health professionals.</p>
-            <a className="kc-link" href="https://kashsam.ai" target="_blank" rel="noreferrer">A Kashsam Data Solutions product <Icon name="arrow" /></a>
+            <Link className="kc-logo" href="/">
+              <span className="kc-logo__mark"><LeafMark /></span>KashCare
+            </Link>
+            <p>A considered workspace for mental healthcare practices and teams.</p>
           </div>
-          <div><h3>Product</h3><a href="#practice">Practice management</a><a href="#clinical-intelligence">Clinical intelligence</a><a href="#pricing">Pricing</a></div>
-          <div><h3>Account</h3><Link href="/signup">Get started</Link><Link href="/login">Sign in</Link><Link href="/forgot-password">Reset password</Link></div>
-          <div><h3>Information</h3><a href="#privacy">Privacy &amp; security</a><span>Terms · coming soon</span></div>
+          <div><h3>Product</h3><a href="#practice">Practice workflows</a><a href="#workflow">How it works</a><a href="#privacy">Privacy</a></div>
+          <div><h3>Account</h3><Link href="/signup">Create account</Link><Link href="/login">Sign in</Link><Link href="/forgot-password">Reset password</Link></div>
+          <div><h3>Information</h3><a href="#faq">FAQs</a><span>Sample data only in the product preview</span></div>
         </div>
-        <div className="kc-wrap kc-footer__bottom"><span>© KashCare · Kashsam Data Solutions</span><span>Product previews use illustrative data only</span></div>
+        <div className="kc-wrap kc-footer__bottom">
+          <span>© KashCare · Kashsam Data Solutions</span>
+          <span>Designed for mental healthcare professionals</span>
+        </div>
       </footer>
     </div>
   );

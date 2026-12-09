@@ -66,7 +66,7 @@ export default function OnboardingPage() {
         return;
       }
 
-      router.replace("/");
+      router.replace("/dashboard");
       router.refresh();
     } catch (error) {
       setMessage(

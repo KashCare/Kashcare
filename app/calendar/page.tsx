@@ -4,16 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { Icon } from "../components/home/icons";
 
-const days = [
-  { date: "6", day: "Sun" },
-  { date: "7", day: "Mon" },
-  { date: "8", day: "Tue" },
-  { date: "9", day: "Wed" },
-  { date: "10", day: "Thu" },
-  { date: "11", day: "Fri" },
-  { date: "12", day: "Sat" },
-];
-
 const hours = [
   "8am", "9am", "10am", "11am", "12pm", "1pm", "2pm", "3pm", "4pm", "5pm", "6pm",
 ];
@@ -30,13 +20,48 @@ type CalendarView = "Week" | "Day" | "Month";
 export default function CalendarPage() {
   const [view, setView] = useState<CalendarView>("Week");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [periodOffset, setPeriodOffset] = useState(0);
+  const [selectedDayIndex, setSelectedDayIndex] = useState(1);
+  const [selectedMonthDate, setSelectedMonthDate] = useState(7);
+
+  const monthDate = new Date(2026, 11 + (view === "Month" ? periodOffset : 0), 1);
+  const weekStart = view === "Month"
+    ? new Date(monthDate.getFullYear(), monthDate.getMonth(), 1 - monthDate.getDay())
+    : new Date(2026, 11, 6 + periodOffset * 7);
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(weekStart);
+    date.setDate(date.getDate() + index);
+    return {
+      date: String(date.getDate()),
+      day: new Intl.DateTimeFormat("en", { weekday: "short" }).format(date),
+    };
+  });
+  const selectedDay = new Date(weekStart);
+  selectedDay.setDate(selectedDay.getDate() + selectedDayIndex);
+  const monthCells = Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(weekStart);
+    date.setDate(date.getDate() + index);
+    return date;
+  });
+  const periodTitle = view === "Month"
+    ? new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(monthDate)
+    : view === "Day"
+      ? new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(selectedDay)
+      : `${new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(weekStart)} – ${new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6))}`;
 
   return (
     <main className="ease-calendar">
       <header className="ease-calendar__header">
-        <button type="button" className="ease-calendar__arrow" aria-label="Previous week">‹</button>
+        <button
+          type="button"
+          className="ease-calendar__arrow"
+          aria-label={view === "Month" ? "Previous month" : "Previous week"}
+          onClick={() => setPeriodOffset((offset) => offset - 1)}
+        >
+          ‹
+        </button>
         <div className="ease-calendar__period">
-          <strong>Dec 6 – 12, 2026</strong>
+          <strong>{periodTitle}</strong>
           <button
             type="button"
             aria-haspopup="menu"
@@ -54,6 +79,7 @@ export default function CalendarPage() {
                   key={option}
                   onClick={() => {
                     setView(option);
+                    setPeriodOffset(0);
                     setMenuOpen(false);
                   }}
                 >
@@ -63,17 +89,33 @@ export default function CalendarPage() {
             </div>
           )}
         </div>
-        <button type="button" className="ease-calendar__arrow" aria-label="Next week">›</button>
+        <button
+          type="button"
+          className="ease-calendar__arrow"
+          aria-label={view === "Month" ? "Next month" : "Next week"}
+          onClick={() => setPeriodOffset((offset) => offset + 1)}
+        >
+          ›
+        </button>
       </header>
 
       {view === "Week" ? (
-        <div className="ease-calendar__week" role="grid" aria-label="Week of 6 December 2026">
+        <div className="ease-calendar__week" role="grid" aria-label={`Week of ${periodTitle}`}>
           <div className="ease-calendar__corner" aria-hidden="true" />
           {days.map((day, index) => (
-            <div className={`ease-calendar__day-heading ${index === 1 ? "is-selected" : ""}`} key={day.date}>
+            <button
+              type="button"
+              className={`ease-calendar__day-heading ${index === selectedDayIndex ? "is-selected" : ""}`}
+              key={`${day.day}-${day.date}`}
+              onClick={() => {
+                setSelectedDayIndex(index);
+                setView("Day");
+              }}
+              aria-label={`Show ${day.day} ${day.date}`}
+            >
               <strong>{day.date}</strong>
               <span>{day.day}</span>
-            </div>
+            </button>
           ))}
 
           <div className="ease-calendar__time-list" aria-hidden="true">
@@ -104,44 +146,56 @@ export default function CalendarPage() {
       ) : view === "Day" ? (
         <div className="ease-calendar__day-view">
           <div className="ease-calendar__day-summary">
-            <span>Monday</span>
-            <strong>7 December</strong>
-            <small>3 sessions · 2 follow-ups</small>
+            <span>{new Intl.DateTimeFormat("en", { weekday: "long" }).format(selectedDay)}</span>
+            <strong>{new Intl.DateTimeFormat("en", { day: "numeric", month: "long", year: "numeric" }).format(selectedDay)}</strong>
+            <small>{appointments.filter((appointment) => appointment.day === selectedDayIndex).length} sample sessions</small>
           </div>
           <div className="ease-calendar__day-list">
-            {appointments.map((appointment) => (
+            {appointments.filter((appointment) => appointment.day === selectedDayIndex).map((appointment) => (
               <button type="button" key={`${appointment.day}-${appointment.hour}`}>
                 <time>{8 + appointment.hour}:00</time>
                 <p><strong>{appointment.name}</strong><span>{appointment.type}</span></p>
                 <em>{appointment.state}</em>
               </button>
             ))}
+            {appointments.every((appointment) => appointment.day !== selectedDayIndex) && (
+              <p className="ease-calendar__empty">No sample sessions are scheduled for this day.</p>
+            )}
           </div>
         </div>
       ) : (
-        <div className="ease-calendar__month-view" role="grid" aria-label="December 2026">
-          {Array.from({ length: 35 }, (_, index) => index + 1).map((date) => (
-            <button type="button" key={date} className={date === 7 ? "is-selected" : ""}>
-              <span>{date <= 31 ? date : date - 31}</span>
-              {date === 7 && <em>Riya K.</em>}
-              {date === 10 && <em>Meera N.</em>}
-              {date === 12 && <em>2 sessions</em>}
+        <div className="ease-calendar__month-view" role="grid" aria-label={periodTitle}>
+          {monthCells.map((date) => {
+            const inMonth = date.getMonth() === monthDate.getMonth();
+            return (
+            <button
+              type="button"
+              key={date.toISOString()}
+              className={`${inMonth ? "" : "is-outside-month"} ${date.getDate() === selectedMonthDate && inMonth ? "is-selected" : ""}`}
+              aria-pressed={date.getDate() === selectedMonthDate && inMonth}
+              onClick={() => {
+                if (inMonth) {
+                  setSelectedMonthDate(date.getDate());
+                  setSelectedDayIndex(date.getDay());
+                }
+              }}
+              disabled={!inMonth}
+            >
+              <span>{date.getDate()}</span>
+              {inMonth && date.getDate() === 7 && <em>Client 01</em>}
+              {inMonth && date.getDate() === 10 && <em>Client 02</em>}
+              {inMonth && date.getDate() === 12 && <em>2 sessions</em>}
             </button>
-          ))}
+            );
+          })}
         </div>
       )}
 
-      <button type="button" className="ease-calendar__customize">
-        <span className="ease-calendar__customize-icon" aria-hidden="true" />
-        Customize
-      </button>
-
       <nav className="ease-calendar__bottom-nav" aria-label="Application navigation">
         <Link href="/dashboard"><Icon name="chart" /><span>Home</span></Link>
-        <Link href="/calendar" className="is-active"><Icon name="calendar" /><span>Schedule</span></Link>
-        <button type="button"><Icon name="notes" /><span>Sessions</span></button>
-        <button type="button"><Icon name="whatsapp" /><span>Follow-ups</span></button>
-        <button type="button"><span className="ease-calendar__more">•••</span><span>More</span></button>
+        <Link href="/calendar" className="is-active" aria-current="page"><Icon name="calendar" /><span>Schedule</span></Link>
+        <Link href="/assessments"><Icon name="notes" /><span>Assessments</span></Link>
+        <Link href="/#faq"><span className="ease-calendar__more">?</span><span>Help</span></Link>
       </nav>
     </main>
   );

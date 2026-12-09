@@ -1,11 +1,5 @@
-import PracticeDashboard from "../components/home/practice-dashboard";
+import PractitionerHome from "../components/home/practitioner-home";
 
 export default function DashboardPage() {
-  return (
-    <main className="demo-dashboard-page">
-      <section className="demo-dashboard-page__preview">
-        <PracticeDashboard />
-      </section>
-    </main>
-  );
+  return <PractitionerHome />;
 }
