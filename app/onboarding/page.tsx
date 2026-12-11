@@ -4,6 +4,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/src/lib/supabase/client";
+import PracticeSetupForm from "./practice-setup-form";
+
+// With the KashCare database enabled, onboarding creates a practice through
+// kashcare.create_tenant. Without it, the original workspace form is kept
+// unchanged so existing environments keep working.
+const TENANCY_ENABLED = process.env.NEXT_PUBLIC_KASHCARE_TENANCY === "v1";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -119,6 +125,21 @@ export default function OnboardingPage() {
         <p className="auth-brand-footer">Practice management, reimagined</p>
       </aside>
       <section className="auth-main" aria-label="Workspace setup">
+        {TENANCY_ENABLED ? (
+          <>
+            <PracticeSetupForm />
+            <p className="auth-footer">
+              <button type="button" onClick={handleLogout} disabled={loggingOut} className="auth-link">
+                {loggingOut ? "Signing out..." : "Sign out"}
+              </button>
+            </p>
+            {message && (
+              <p role="alert" className="auth-message auth-message-error">
+                {message}
+              </p>
+            )}
+          </>
+        ) : (
         <div className="auth-card">
         <div className="auth-card-header">
           <div>
@@ -248,6 +269,7 @@ export default function OnboardingPage() {
           </button>
         </p>
       </div>
+        )}
       </section>
     </main>
   );

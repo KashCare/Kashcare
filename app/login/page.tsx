@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/src/lib/supabase/client";
+import { recordLogin } from "./actions";
 
 function getSafeReturnTo() {
   const candidate = new URLSearchParams(window.location.search).get("next");
@@ -68,6 +69,7 @@ function LoginForm() {
         return;
       }
 
+      await recordLogin();
       router.replace(getSafeReturnTo());
       router.refresh();
     } catch (error) {

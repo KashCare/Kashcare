@@ -29,7 +29,10 @@ export type IconName =
   | "close"
   | "video"
   | "pin"
-  | "target";
+  | "target"
+  | "camera"
+  | "mic"
+  | "more";
 
 const art: Record<IconName, ReactNode> = {
   calendar: (
@@ -162,6 +165,13 @@ const art: Record<IconName, ReactNode> = {
     </>
   ),
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1.4" />
+      <circle cx="12" cy="12" r="1.4" />
+      <circle cx="19" cy="12" r="1.4" />
+    </>
+  ),
   video: (
     <>
       <rect x="3" y="6.5" width="12.5" height="11" rx="2.5" />
@@ -179,6 +189,18 @@ const art: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="8.5" />
       <circle cx="12" cy="12" r="4.5" />
       <circle cx="12" cy="12" r="0.6" />
+    </>
+  ),
+  camera: (
+    <>
+      <path d="M8.5 6 10 4h4l1.5 2H18a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3h2.5Z" />
+      <circle cx="12" cy="13" r="4" />
+    </>
+  ),
+  mic: (
+    <>
+      <rect x="9" y="3" width="6" height="12" rx="3" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" />
     </>
   ),
 };

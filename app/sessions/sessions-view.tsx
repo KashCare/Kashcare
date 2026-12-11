@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import WorkspaceShell from "../components/workspace/workspace-shell";
 import { Icon } from "../components/home/icons";
 import { BandChip, useScoredSubmissions } from "../components/assessments/shared";
@@ -21,9 +21,75 @@ const soapFields: { key: keyof Pick<SoapNote, "subjective" | "objective" | "asse
   { key: "plan", label: "Plan", hint: "Next steps, homework, referrals and when you'll next review." },
 ];
 
+const interventionOptions = [
+  "Psychoeducation on thoughts, emotions, and behaviors",
+  "Cognitive restructuring of unhelpful thoughts",
+  "Identification of automatic thoughts",
+  "Behavioral activation planning",
+  "Values clarification",
+  "Emotion identification and labeling",
+  "Grounding techniques",
+  "Diaphragmatic breathing",
+  "Mindfulness-based awareness practice",
+  "Stress management skill building",
+  "Problem-solving skills training",
+  "Socratic questioning",
+  "Exploration of avoidance patterns",
+  "Exposure planning (gradual and controlled)",
+  "Self-compassion practice",
+  "Emotion regulation skills training",
+  "Assertive communication skills practice",
+  "Boundary-setting skills",
+  "Interpersonal effectiveness skills",
+  "Strengths identification",
+  "Coping skills enhancement",
+  "Crisis and safety planning",
+  "Risk assessment and monitoring",
+  "Relapse prevention planning",
+  "Values-based goal setting",
+  "Motivational interviewing techniques",
+  "Normalization and validation of emotional experience",
+  "Pacing and session containment",
+  "Review and reinforcement of progress",
+  "Homework review and planning",
+  "Sleep hygiene education",
+  "Behavioral experiment planning",
+  "Thought record review",
+  "Mind–body awareness exercises",
+  "Present-moment focus exercises",
+  "Narrative exploration of personal experiences",
+  "Goal clarification and prioritization",
+  "Emotion tolerance skills",
+  "Distress tolerance strategies",
+  "Cognitive defusion techniques",
+  "Psychoeducation on stress response",
+  "Values-consistent action planning",
+];
+
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-const blankNote: SoapNote = { subjective: "", objective: "", assessment: "", plan: "", signed: false, updatedAt: "" };
+const blankNote: SoapNote = {
+  subjective: "",
+  objective: "",
+  assessment: "",
+  plan: "",
+  presentingProblem: "",
+  screeningMeasures: "",
+  sessionFocus: "",
+  treatmentPlan: "",
+  symptomsIcd10: "",
+  interventionUsed: "",
+  progressResponse: "",
+  riskStatus: "",
+  mentalStateExamination: "",
+  behavioralHealthHistory: "",
+  medicalHistory: "",
+  medications: "",
+  substanceUse: "",
+  familyHealthHistory: "",
+  signed: false,
+  updatedAt: "",
+};
 
 function noteState(session: Session, note: SoapNote | undefined) {
   if (note?.signed) return { label: "Signed", tone: "success" as const };
@@ -156,6 +222,10 @@ function NoteEditor({ session, saved }: { session: Session; saved?: SoapNote }) 
   const [draft, setDraft] = useState<SoapNote>(saved ?? blankNote);
   const [saving, setSaving] = useState(false);
   const [confirmSign, setConfirmSign] = useState(false);
+  const [addNotesOpen, setAddNotesOpen] = useState(false);
+  const [showAdditionalFields, setShowAdditionalFields] = useState(false);
+  const [photoNames, setPhotoNames] = useState<string[]>([]);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [lastSaved, setLastSaved] = useState(saved?.updatedAt ?? "");
   const locked = draft.signed;
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved ?? blankNote);
@@ -193,6 +263,7 @@ function NoteEditor({ session, saved }: { session: Session; saved?: SoapNote }) 
         </div>
         <div className="ka-note__head-actions">
           <Badge tone={state.tone} dot>{state.label}</Badge>
+          {!locked && <Button size="sm" variant="ghost" icon="notes" onClick={() => setAddNotesOpen(true)}>Add notes</Button>}
           <Button size="sm" variant="ghost" href={`/clients?client=${session.clientId}`}>Profile</Button>
         </div>
       </header>
@@ -254,6 +325,103 @@ function NoteEditor({ session, saved }: { session: Session; saved?: SoapNote }) 
           <strong>SOAP note</strong>
           <span className="ka-muted ka-small" aria-live="polite">{filled} of 4 sections</span>
         </div>
+        <section className="ka-smart-note" aria-labelledby="smart-note-title">
+          <div className="ka-smart-note__head">
+            <div>
+              <span className="ka-smart-note__eyebrow">Structured note</span>
+              <h3 id="smart-note-title">RCI smart notes</h3>
+            </div>
+            <span className="ka-smart-note__badge"><Icon name="mic" /> Voice or text</span>
+          </div>
+
+          <div className="ka-smart-note__grid">
+            <label className="ka-field">
+              <span>Presenting problem</span>
+              <small className="ka-field__hint">Optional</small>
+              <textarea rows={3} value={draft.presentingProblem ?? ""} readOnly={locked} onChange={(event) => setDraft({ ...draft, presentingProblem: event.target.value })} />
+            </label>
+            <label className="ka-field">
+              <span>Session focus</span>
+              <small className="ka-field__hint">Optional</small>
+              <textarea rows={3} value={draft.sessionFocus ?? ""} readOnly={locked} onChange={(event) => setDraft({ ...draft, sessionFocus: event.target.value })} />
+            </label>
+            <label className="ka-field">
+              <span>Screening measures</span>
+              <small className="ka-field__hint">Optional</small>
+              <textarea rows={3} value={draft.screeningMeasures ?? ""} readOnly={locked} onChange={(event) => setDraft({ ...draft, screeningMeasures: event.target.value })} />
+            </label>
+            <label className="ka-field">
+              <span>Treatment plan</span>
+              <small className="ka-field__hint">Optional</small>
+              <textarea rows={3} value={draft.treatmentPlan ?? ""} readOnly={locked} onChange={(event) => setDraft({ ...draft, treatmentPlan: event.target.value })} />
+            </label>
+            <label className="ka-field">
+              <span>Symptoms (ICD-10)</span>
+              <textarea rows={3} value={draft.symptomsIcd10 ?? ""} readOnly={locked} onChange={(event) => setDraft({ ...draft, symptomsIcd10: event.target.value })} />
+            </label>
+            <label className="ka-field">
+              <span>Intervention used</span>
+              <select value={draft.interventionUsed ?? ""} disabled={locked} onChange={(event) => setDraft({ ...draft, interventionUsed: event.target.value })}>
+                <option value="">Select…</option>
+                {interventionOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+              </select>
+            </label>
+            <label className="ka-field">
+              <span>Progress / response</span>
+              <select value={draft.progressResponse ?? ""} disabled={locked} onChange={(event) => setDraft({ ...draft, progressResponse: event.target.value as SoapNote["progressResponse"] })}>
+                <option value="">Select…</option>
+                <option value="Improved">Improved</option>
+                <option value="Stable">Stable</option>
+                <option value="Worsened">Worsened</option>
+              </select>
+            </label>
+            <label className="ka-field">
+              <span>Risk status</span>
+              <select value={draft.riskStatus ?? ""} disabled={locked} onChange={(event) => setDraft({ ...draft, riskStatus: event.target.value as SoapNote["riskStatus"] })}>
+                <option value="">Select…</option>
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+              </select>
+            </label>
+          </div>
+
+          <button
+            type="button"
+            className="ka-smart-note__more"
+            aria-expanded={showAdditionalFields}
+            aria-controls="smart-note-additional"
+            onClick={() => setShowAdditionalFields((value) => !value)}
+            disabled={locked}
+          >
+            {showAdditionalFields ? "Hide additional fields" : "Show additional fields"}
+            <span aria-hidden="true">{showAdditionalFields ? "−" : "+"}</span>
+          </button>
+
+          {showAdditionalFields && (
+            <div className="ka-smart-note__grid ka-smart-note__additional" id="smart-note-additional">
+              {([
+                ["Mental state examination (MSE)", "mentalStateExamination"],
+                ["Behavioral health history", "behavioralHealthHistory"],
+                ["Medical history", "medicalHistory"],
+                ["Medications", "medications"],
+                ["Substance use", "substanceUse"],
+                ["Family health history", "familyHealthHistory"],
+              ] as const).map(([label, key]) => (
+                <label className="ka-field" key={key}>
+                  <span>{label}</span>
+                  {key === "medications" && <small className="ka-field__hint">Client-reported · Client hasn&apos;t reported any medications.</small>}
+                  <textarea
+                    rows={3}
+                    value={draft[key] ?? ""}
+                    readOnly={locked}
+                    onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+        </section>
         {soapFields.map((field) => (
           <label className="ka-field" key={field.key}>
             <span>{field.label}</span>
@@ -287,6 +455,56 @@ function NoteEditor({ session, saved }: { session: Session; saved?: SoapNote }) 
         <Link href={`/assessments`}><Icon name="check" /> Send an assessment</Link>
         <Link href={`/calendar`}><Icon name="calendar" /> Book next session</Link>
       </div>
+
+      <Dialog
+        open={addNotesOpen}
+        onClose={() => setAddNotesOpen(false)}
+        title="How would you like to add notes?"
+        description={`${client?.name} · ${fmt(session.date, { day: "numeric", month: "short", year: "numeric" })} · ${formatTime(session.start)}`}
+        size="lg"
+      >
+        <div className="ka-add-notes">
+          <button type="button" className="ka-add-notes__card" onClick={() => photoInputRef.current?.click()}>
+            <span className="ka-add-notes__icon is-orange"><Icon name="camera" /></span>
+            <span className="ka-add-notes__body">
+              <strong>Submit pictures of your notes</strong>
+              <small>Never lose your handwritten notes again</small>
+              {photoNames.length > 0 && <span className="ka-add-notes__files">{photoNames.length} image{photoNames.length === 1 ? "" : "s"} selected</span>}
+            </span>
+            <span className="ka-add-notes__action">Take photos <span aria-hidden="true">→</span></span>
+          </button>
+
+          <button
+            type="button"
+            className="ka-add-notes__card"
+            onClick={() => {
+              setAddNotesOpen(false);
+              setShowAdditionalFields(true);
+              window.requestAnimationFrame(() => document.getElementById("smart-note-title")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+            }}
+          >
+            <span className="ka-add-notes__icon is-purple"><Icon name="mic" /></span>
+            <span className="ka-add-notes__body">
+              <strong>Use RCI validated smart notes</strong>
+              <small>Type or use voice dictation</small>
+            </span>
+            <span className="ka-add-notes__action">Start smart notes <span aria-hidden="true">→</span></span>
+          </button>
+        </div>
+        <input
+          ref={photoInputRef}
+          className="sr-only"
+          type="file"
+          accept="image/*"
+          multiple
+          capture="environment"
+          onChange={(event) => {
+            const names = Array.from(event.target.files ?? []).map((file) => file.name);
+            setPhotoNames(names);
+            if (names.length) toast(`${names.length} note image${names.length === 1 ? "" : "s"} attached`);
+          }}
+        />
+      </Dialog>
 
       <Dialog
         open={confirmSign}

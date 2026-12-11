@@ -1,6 +1,8 @@
 'use client';
 
 import Link from "next/link";
+import { useState } from "react";
+import { Dialog } from "../ui";
 import { Icon, type IconName } from "./icons";
 import { selectRole, useDemoStore } from "../../lib/demo-store";
 import type { Role } from "../../lib/demo-data";
@@ -14,7 +16,8 @@ export type WorkspaceSection =
   | "reports"
   | "activities"
   | "finances"
-  | "insights";
+  | "insights"
+  | "team";
 
 type NavItem = {
   id: string;
@@ -48,7 +51,7 @@ const navByRole: Record<Role, { groups: NavGroup[]; mobile: NavItem[] }> = {
       { label: "Clinical tools", items: [item.assessments, item.worksheets, item.reports] },
       { label: "Business", items: [item.finances, item.insights] },
     ],
-    mobile: [item.home(), item.schedule(), item.clients(), item.sessions, item.assessments],
+    mobile: [item.home(), item.schedule(), item.clients(), item.sessions],
   },
   clinic: {
     groups: [
@@ -56,7 +59,7 @@ const navByRole: Record<Role, { groups: NavGroup[]; mobile: NavItem[] }> = {
       { label: "Clinical tools", items: [item.assessments, item.worksheets, item.reports] },
       { label: "Business", items: [item.finances, item.insights] },
     ],
-    mobile: [item.home("Clinic home"), item.schedule(), item.clients(), item.assessments, item.finances],
+    mobile: [item.home("Clinic home"), item.schedule(), item.clients(), item.sessions],
   },
   institution: {
     groups: [
@@ -64,15 +67,16 @@ const navByRole: Record<Role, { groups: NavGroup[]; mobile: NavItem[] }> = {
       { label: "Clinical tools", items: [item.assessments, item.worksheets, item.reports] },
       { label: "Insights", items: [item.insights] },
     ],
-    mobile: [item.home("Wellbeing home"), item.schedule("Calendar"), item.clients("Students"), item.assessments, item.reports],
+    mobile: [item.home("Wellbeing home"), item.schedule("Calendar"), item.clients("Students"), item.assessments],
   },
 };
 
-function NavLink({ entry, active, compact = false }: { entry: NavItem; active: WorkspaceSection; compact?: boolean }) {
+function NavLink({ entry, active, compact = false, onNavigate }: { entry: NavItem; active: WorkspaceSection; compact?: boolean; onNavigate?: () => void }) {
   const isActive = entry.section !== undefined && entry.section === active;
   return (
     <Link
       href={entry.href}
+      onClick={onNavigate}
       className={isActive ? "is-active" : undefined}
       aria-current={isActive ? "page" : undefined}
       data-tooltip={entry.label}
@@ -87,9 +91,17 @@ function NavLink({ entry, active, compact = false }: { entry: NavItem; active: W
   );
 }
 
+const accountItems: NavItem[] = [
+  { id: "team", href: "/team", label: "Team", icon: "team", section: "team" },
+  { id: "profile", href: "/onboarding", label: "Practice profile", icon: "shield" },
+  { id: "help", href: "/#faq", label: "Help center", icon: "alert" },
+];
+
 export default function WorkspaceNavigation({ active }: { active: WorkspaceSection }) {
   const role = useDemoStore(selectRole) ?? "individual";
   const { groups, mobile } = navByRole[role];
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreIsActive = !mobile.some((entry) => entry.section === active);
 
   return (
     <>
@@ -107,14 +119,37 @@ export default function WorkspaceNavigation({ active }: { active: WorkspaceSecti
           ))}
         </nav>
         <nav className="ka-nav ka-nav--footer" aria-label="Account">
-          <NavLink entry={{ id: "profile", href: "/onboarding", label: "Practice profile", icon: "shield" }} active={active} />
-          <NavLink entry={{ id: "help", href: "/#faq", label: "Help center", icon: "alert" }} active={active} />
+          {accountItems.map((entry) => <NavLink entry={entry} active={active} key={entry.id} />)}
         </nav>
       </aside>
 
       <nav className="ka-bottom-nav" aria-label="Primary">
         {mobile.map((entry) => <NavLink entry={entry} active={active} key={entry.id} compact />)}
+        <button
+          type="button"
+          className={moreIsActive ? "is-active" : undefined}
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen(true)}
+        >
+          <Icon name="more" />
+          <span className="ka-nav__label">More</span>
+        </button>
       </nav>
+
+      {/* Phones: every page the sidebar offers, so nothing is desktop-only. */}
+      <Dialog open={moreOpen} onClose={() => setMoreOpen(false)} title="All pages">
+        <nav className="ka-more-menu" aria-label="All pages">
+          {[...groups, { label: "Account", items: accountItems }].map((group) => (
+            <div className="ka-more-menu__group" key={group.label}>
+              <p className="ka-nav__heading">{group.label}</p>
+              {group.items.map((entry) => (
+                <NavLink entry={entry} active={active} key={entry.id} onNavigate={() => setMoreOpen(false)} />
+              ))}
+            </div>
+          ))}
+        </nav>
+      </Dialog>
     </>
   );
 }

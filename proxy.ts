@@ -11,6 +11,8 @@ const protectedPaths = [
   "/sessions",
   "/finances",
   "/insights",
+  "/team",
+  "/invite",
   "/reports",
   "/choose-role",
   "/clinic",
