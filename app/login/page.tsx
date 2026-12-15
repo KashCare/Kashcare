@@ -153,6 +153,7 @@ function LoginForm() {
             Don&apos;t have an account?{" "}
             <Link href="/signup" className="auth-link">Create account</Link>
           </p>
+          <p className="kc-credit">A Kashsam Data Solutions product</p>
         </div>
       </section>
     </main>

@@ -1,5 +1,7 @@
+import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import WorkspaceShell from "../components/workspace/workspace-shell";
+import PracticeShell from "../components/practice/practice-shell";
 import { Button, Card, EmptyState, PageHeader, Skeleton } from "../components/ui";
 import { allows, invitableRoles, isRole, type Role } from "@/app/lib/permissions";
 import { logError } from "@/app/lib/log";
@@ -9,8 +11,9 @@ import TeamManager, { type TeamInvitation, type TeamMember } from "./team-manage
 export const metadata = { title: "Team · KashCare" };
 
 export default function TeamPage() {
+  const Shell = TENANCY_ENABLED ? PracticeShell : WorkspaceShell;
   return (
-    <WorkspaceShell active="team">
+    <Shell active="team">
       <div className="ka-container">
         <PageHeader
           title="Team"
@@ -20,7 +23,7 @@ export default function TeamPage() {
           <TeamContent />
         </Suspense>
       </div>
-    </WorkspaceShell>
+    </Shell>
   );
 }
 
@@ -44,6 +47,8 @@ async function TeamContent() {
   }
 
   const context = await getSessionContext().catch((error) => {
+
+    unstable_rethrow(error);
     logError("team.context_failed", error);
     return null;
   });

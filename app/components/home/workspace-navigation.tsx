@@ -17,7 +17,8 @@ export type WorkspaceSection =
   | "activities"
   | "finances"
   | "insights"
-  | "team";
+  | "team"
+  | "audit";
 
 type NavItem = {
   id: string;
@@ -93,6 +94,7 @@ function NavLink({ entry, active, compact = false, onNavigate }: { entry: NavIte
 
 const accountItems: NavItem[] = [
   { id: "team", href: "/team", label: "Team", icon: "team", section: "team" },
+  { id: "audit", href: "/audit", label: "Audit log", icon: "lock", section: "audit" },
   { id: "profile", href: "/onboarding", label: "Practice profile", icon: "shield" },
   { id: "help", href: "/#faq", label: "Help center", icon: "alert" },
 ];
@@ -121,6 +123,7 @@ export default function WorkspaceNavigation({ active }: { active: WorkspaceSecti
         <nav className="ka-nav ka-nav--footer" aria-label="Account">
           {accountItems.map((entry) => <NavLink entry={entry} active={active} key={entry.id} />)}
         </nav>
+        <p className="ka-sidebar__credit">A Kashsam Data Solutions product</p>
       </aside>
 
       <nav className="ka-bottom-nav" aria-label="Primary">

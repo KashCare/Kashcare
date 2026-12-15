@@ -74,7 +74,7 @@ export async function buildWorld() {
     );
     await tx.query(
       `insert into kashcare.sessions (id, tenant_id, clinician_id, starts_at, ends_at)
-       values ($1, $2, $3, '2026-12-14 05:00Z', '2026-12-14 05:50Z')`,
+       values ($1, $2, $3, date_trunc('day', now()) + interval '400 days 5 hours', date_trunc('day', now()) + interval '400 days 5 hours 50 minutes')`,
       [sessionA, tenantA, clin1.id]
     );
     await tx.query(

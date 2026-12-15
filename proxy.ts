@@ -12,6 +12,7 @@ const protectedPaths = [
   "/finances",
   "/insights",
   "/team",
+  "/audit",
   "/invite",
   "/reports",
   "/choose-role",

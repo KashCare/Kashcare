@@ -113,7 +113,8 @@ describe("tenant isolation", () => {
         `insert into kashcare.episodes (tenant_id, client_id, primary_clinician_id) values ($1, $2, $3)`,
         [tenants.B, ids.clientA, users.ownerB.id]
       )));
-    expect(error).toMatch(/foreign key/);
+    // refused either by the "client must be active in this practice" guard or the composite key
+    expect(error).toMatch(/foreign key|client_not_active/);
 
     const noteError = await errorOf(asService(db, (tx) =>
       tx.query(

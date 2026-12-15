@@ -306,6 +306,7 @@ export default function SignupPage() {
                 <p className="su-legal">
                   By creating an account you agree to KashCare&apos;s terms and privacy practices, which will be published before use with real client information.
                 </p>
+                <p className="kc-credit">A Kashsam Data Solutions product</p>
               </form>
             )}
 

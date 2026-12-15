@@ -67,12 +67,14 @@
   --kc-sev-severe-fg: #a11a1a;   --kc-sev-severe-bg: #f9dada;   --kc-sev-severe-bd: #f0a5a5;
 
   /* Shape, space, type, depth, motion */
-  --kc-radius-xs: 6px;
-  --kc-radius-sm: 8px;
-  --kc-radius-md: 12px;
-  --kc-radius-lg: 16px;
-  --kc-radius-xl: 20px;
-  --kc-radius-full: 999px;
+  /* Shared Kashsam foundation (same scale as KashPadhai): 12 / 16 / 24 / 32 / full.
+     Only data marks (chart bars, swatches) and focus rings use smaller radii. */
+  --kc-radius-xs: 12px;
+  --kc-radius-sm: 12px;
+  --kc-radius-md: 16px;
+  --kc-radius-lg: 24px;
+  --kc-radius-xl: 32px;
+  --kc-radius-full: 9999px;
 
   --kc-space-1: 4px;
   --kc-space-2: 8px;
@@ -82,6 +84,7 @@
   --kc-space-6: 24px;
   --kc-space-8: 32px;
   --kc-space-10: 40px;
+  --kc-space-12: 48px;
 
   --kc-fs-xs: 12px;
   --kc-fs-sm: 13px;
@@ -97,8 +100,14 @@
   --kc-shadow-md: 0 8px 24px rgba(16, 32, 30, 0.08);
   --kc-shadow-lg: 0 24px 60px rgba(16, 32, 30, 0.18);
 
-  --kc-ease: cubic-bezier(0.2, 0, 0, 1);
-  --kc-duration: 160ms;
+  /* Shared Kashsam motion: 150ms for colour/opacity, 200ms for movement */
+  --kc-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --kc-duration: 150ms;
+  --kc-duration-base: 200ms;
+
+  /* Shared Kashsam type: Outfit for headings, IBM Plex Sans for text */
+  --kc-font-heading: var(--font-outfit), system-ui, sans-serif;
+  --kc-font-body: var(--font-ibm-plex-sans), system-ui, sans-serif;
 
   --kc-sidebar-wide: 244px;
   --kc-sidebar-rail: 76px;
@@ -125,7 +134,7 @@
   --workspace-sidebar-width: var(--kc-sidebar-wide);
   background: var(--kc-bg);
   color: var(--kc-text);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--kc-font-body);
   font-feature-settings: "ss01", "cv11";
   -webkit-font-smoothing: antialiased;
 }
@@ -144,3 +153,19 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Headings use the shared Kashsam heading face (app screens and public booking pages). */
+.kc-app h1,
+.kc-app h2,
+.kc-app h3,
+.kb-page h1,
+.kb-page h2,
+.auth-shell h1,
+.auth-shell h2,
+.su h1,
+.su h2 {
+  font-family: var(--kc-font-heading);
+  letter-spacing: -0.01em;
+}
+.kb-page { font-family: var(--kc-font-body); }
+.kc-credit { margin: var(--kc-space-4) 0 0; color: var(--kc-text-3); font-size: 12px; text-align: center; }

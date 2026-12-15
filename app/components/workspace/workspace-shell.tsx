@@ -18,10 +18,17 @@ export default function WorkspaceShell({
   active,
   children,
   notifications,
+  account,
 }: {
   active: WorkspaceSection;
   children: ReactNode;
   notifications?: string[];
+  /**
+   * The signed-in user and practice, for pages backed by the practice
+   * database. When given, the demo-only controls (workspace picker, plan
+   * switch, sample notifications) are hidden.
+   */
+  account?: ReactNode;
 }) {
   const role = useDemoStore(selectRole) ?? "individual";
   const plan = useDemoStore(selectPlan);
@@ -51,6 +58,7 @@ export default function WorkspaceShell({
         <Link className="ka-topbar__brand" href="/dashboard" aria-label="KashCare home">
           <span>Kash</span>Care
         </Link>
+        {account === undefined && (
         <div className="ka-topbar__context">
           <label className="ka-topbar__role">
             <span>Workspace</span>
@@ -69,10 +77,12 @@ export default function WorkspaceShell({
             {plan === "pro" ? "Pro" : "Free"} plan
           </button>
         </div>
+        )}
         <div className="ka-topbar__actions">
           <Link className="ka-topbar__help" href="/#faq">
             <Icon name="alert" /> <span>Help</span>
           </Link>
+          {account === undefined && (
           <div className="ka-topbar__bell-wrap">
             <button
               ref={bellRef}
@@ -96,6 +106,8 @@ export default function WorkspaceShell({
               </div>
             )}
           </div>
+          )}
+          {account !== undefined ? account : (
           <Link className="ka-topbar__profile" href="/choose-role" aria-label={`${profile.name}. Change account type`}>
             <span className="ka-avatar2 ka-avatar2--primary ka-avatar2--md" aria-hidden="true">{profile.initials}</span>
             <span className="ka-topbar__who">
@@ -103,6 +115,7 @@ export default function WorkspaceShell({
               <small>{profile.org}</small>
             </span>
           </Link>
+          )}
         </div>
       </header>
       <main id="main-content" className="ka-main" tabIndex={-1}>

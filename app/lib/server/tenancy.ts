@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { createClient } from "@/src/lib/supabase/server";
 import { allows, isRole, type Action, type Resource, type Role, type Scope, type TenantType } from "@/app/lib/permissions";
 
@@ -52,7 +54,7 @@ function parseRoles(value: string[] | string): Role[] {
 }
 
 /** Null when nobody is signed in (or the database isn't configured yet). */
-export async function getSessionContext(): Promise<SessionContext | null> {
+export const getSessionContext = cache(async function getSessionContext(): Promise<SessionContext | null> {
   if (!TENANCY_ENABLED) return null;
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
@@ -81,7 +83,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
         roles: parseRoles(row.roles),
       })),
   };
-}
+});
 
 /**
  * Throws PermissionError unless the signed-in user's roles in `tenantId`

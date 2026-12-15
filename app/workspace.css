@@ -167,7 +167,7 @@
   width: 100%;
   min-height: 42px;
   border: 1px solid var(--ease-app-border);
-  border-radius: 10px;
+  border-radius: var(--kc-radius-sm);
   background: var(--ease-app-surface);
   color: var(--ease-app-text);
   font: inherit;
@@ -567,7 +567,7 @@
 .ka-kpis > div {
   display: grid;
   gap: 4px;
-  border-radius: 14px;
+  border-radius: var(--kc-radius-md);
   background: var(--ease-app-bg-soft);
   padding: 14px;
 }
@@ -608,7 +608,7 @@
 }
 
 .ka-roles-grid > div {
-  border-radius: 14px;
+  border-radius: var(--kc-radius-md);
   background: var(--ease-app-bg-soft);
   padding: 14px;
 }
@@ -779,7 +779,7 @@
 .ka-dialog {
   width: min(520px, calc(100vw - 32px));
   border: 0;
-  border-radius: 20px;
+  border-radius: var(--kc-radius-lg);
   box-shadow: 0 24px 60px rgba(33, 37, 41, 0.25);
   color: var(--ease-app-text);
   padding: 0;
@@ -896,7 +896,7 @@
   max-width: 604px;
   margin: 0 auto;
   border: 1px solid var(--ease-app-border);
-  border-radius: 22px;
+  border-radius: var(--kc-radius-lg);
   background: var(--ease-app-surface);
   padding: 28px 26px;
 }
@@ -951,7 +951,7 @@
 
 .ka-form__pending {
   margin: 0 0 8px;
-  border-radius: 8px;
+  border-radius: var(--kc-radius-sm);
   background: var(--kc-warning-bg);
   color: var(--kc-warning);
   font-size: 13px !important;
@@ -967,7 +967,7 @@
 .ka-form__options button {
   min-height: 56px;
   border: 1.5px solid var(--ease-app-border);
-  border-radius: 14px;
+  border-radius: var(--kc-radius-md);
   background: var(--ease-app-surface);
   color: var(--ease-app-text);
   cursor: pointer;
@@ -1207,7 +1207,7 @@
 }
 
 .ka-responses li.is-risk {
-  border-radius: 8px;
+  border-radius: var(--kc-radius-sm);
   background: var(--kc-danger-bg);
   color: #7a1a12;
   padding-right: 8px;
@@ -1286,7 +1286,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 14px;
-  border-radius: 14px;
+  border-radius: var(--kc-radius-md);
   background: var(--ease-app-bg-soft);
   padding: 14px 16px;
 }
@@ -1415,7 +1415,7 @@
   align-items: center;
   gap: 8px;
   border: 1px solid var(--ease-app-border);
-  border-radius: 10px;
+  border-radius: var(--kc-radius-sm);
   cursor: pointer;
   font-weight: 600;
   padding: 10px 12px;
@@ -1443,7 +1443,7 @@
 
 .ka-report-sheet {
   border: 1px solid var(--ease-app-border);
-  border-radius: 6px;
+  border-radius: var(--kc-radius-sm);
   background: #fff;
   box-shadow: var(--shadow-md);
   color: var(--kc-text);
@@ -1598,7 +1598,7 @@
   justify-items: start;
   gap: 6px;
   border: 2px solid var(--ease-app-border);
-  border-radius: 20px;
+  border-radius: var(--kc-radius-lg);
   background: var(--ease-app-surface);
   color: inherit;
   cursor: pointer;
@@ -1627,7 +1627,7 @@
   height: 46px;
   place-items: center;
   margin-bottom: 6px;
-  border-radius: 14px;
+  border-radius: var(--kc-radius-md);
   background: var(--kc-primary-soft);
   color: var(--ease-app-brand);
 }

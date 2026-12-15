@@ -21,11 +21,11 @@ html:has(.kc-home) {
   --kc-wa: var(--ease-app-green);
   --kc-grad: linear-gradient(135deg, var(--ease-app-brand) 0%, var(--ease-app-purple) 100%);
   --kc-grad-deep: linear-gradient(135deg, var(--ease-app-brand) 0%, var(--ease-app-purple) 100%);
-  --kc-r-sm: var(--radius-md);
-  --kc-r-md: var(--radius-xl);
-  --kc-r-lg: var(--radius-xl);
+  --kc-r-sm: var(--radius-sm);
+  --kc-r-md: var(--radius-md);
+  --kc-r-lg: var(--radius-lg);
   --kc-shadow-sm: var(--shadow-md);
-  --kc-shadow-md: var(--shadow-xl);
+  --kc-shadow-md: var(--shadow-lg);
   --kc-shadow-lg: var(--shadow-xl);
   --kc-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --kc-section: clamp(80px, 11vw, 144px);
@@ -34,10 +34,18 @@ html:has(.kc-home) {
   overflow: clip;
   background: var(--ease-app-surface);
   color: var(--kc-ink);
-  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-ibm-plex-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 16px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+}
+
+.kc-home a:focus-visible,
+.kc-home button:focus-visible,
+.kc-home summary:focus-visible,
+.kc-home input:focus-visible {
+  outline: 2px solid var(--kc-green);
+  outline-offset: 2px;
 }
 
 .kc-home a { color: inherit; text-decoration: none; }
@@ -120,6 +128,7 @@ html:has(.kc-home) {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  font-family: var(--font-outfit), system-ui, sans-serif;
   font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -197,14 +206,16 @@ html:has(.kc-home) {
   text-transform: uppercase;
 }
 .kc-h1 {
-  font-size: clamp(2.5rem, 6.2vw, 5rem);
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: clamp(2.5rem, 6.2vw, 4.5rem);
   font-weight: 700;
   line-height: 1.03;
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
 .kc-h2 {
-  font-size: clamp(2rem, 4.4vw, 3.4rem);
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: clamp(2rem, 4.4vw, 3.2rem);
   font-weight: 700;
   line-height: 1.06;
   letter-spacing: -0.03em;
@@ -748,14 +759,209 @@ html:has(.kc-home) {
   font-weight: 600;
 }
 .kc-plan__price {
-  padding: 14px 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-7) 0;
   border-block: 1px solid var(--kc-hairline);
-  font-size: 1.4rem;
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: 1.75rem;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
+.kc-plan__cycle {
+  font-family: var(--font-ibm-plex-sans), system-ui, sans-serif;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--kc-mid);
+}
+.kc-pricing-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  margin-bottom: var(--space-12);
+}
+.kc-pricing-controls .kc-toggle {
+  margin: 0;
+}
+.kc-toggle--compact button {
+  padding: var(--space-4) var(--space-8);
+  font-size: var(--text-sm);
+}
+.kc-plan__save {
+  display: inline-block;
+  margin-left: var(--space-4);
+  padding: 2px var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--kc-mint);
+  color: var(--kc-green-deep);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
 .kc-plan .kc-checks { margin-bottom: 12px !important; }
 .kc-plan .kc-btn { margin-top: auto; }
+
+/* ---------- Differentiators & ROI Calculator ---------- */
+.kc-diff-grid {
+  display: grid;
+  gap: var(--space-8);
+}
+@media (min-width: 760px) {
+  .kc-diff-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.kc-diff-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  padding: var(--space-12);
+  border: 1px solid var(--kc-hairline);
+  border-radius: var(--kc-r-lg);
+  background: var(--ease-app-surface);
+  box-shadow: var(--shadow-sm);
+}
+.kc-diff-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+.kc-diff-card__tag {
+  padding: 4px var(--space-6);
+  border-radius: var(--radius-full);
+  background: var(--kc-mint);
+  color: var(--kc-green-deep);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.kc-diff-card h3 {
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.kc-diff-card p {
+  color: var(--kc-mid);
+  font-size: var(--text-sm);
+}
+
+.kc-roi {
+  display: grid;
+  gap: var(--space-10);
+  padding: var(--space-12);
+  border: 1px solid var(--kc-hairline);
+  border-radius: var(--radius-xl);
+  background: var(--ease-app-surface);
+  box-shadow: var(--kc-shadow-sm);
+}
+@media (min-width: 860px) {
+  .kc-roi {
+    grid-template-columns: 1.05fr 0.95fr;
+    padding: var(--space-13);
+  }
+}
+.kc-roi__controls {
+  display: grid;
+  align-content: start;
+  gap: var(--space-10);
+}
+.kc-roi__field {
+  display: grid;
+  gap: var(--space-4);
+}
+.kc-roi__label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+.kc-roi__label-row label {
+  font-weight: 600;
+  color: var(--kc-ink);
+}
+.kc-roi__val {
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--kc-green-deep);
+}
+.kc-roi__range {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--kc-green);
+  cursor: pointer;
+}
+.kc-roi__ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  color: var(--kc-mid);
+}
+.kc-roi__results {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  padding: var(--space-10);
+  border-radius: var(--radius-lg);
+  background: var(--kc-surface);
+  border: 1px solid var(--kc-hairline);
+}
+.kc-roi__metrics {
+  display: grid;
+  gap: var(--space-6);
+}
+@media (min-width: 520px) {
+  .kc-roi__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.kc-roi__metric {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-8);
+  border-radius: var(--radius-md);
+  background: var(--ease-app-surface);
+  border: 1px solid var(--kc-hairline);
+}
+.kc-roi__metric--highlight {
+  grid-column: 1 / -1;
+  background: var(--kc-grad);
+  border-color: transparent;
+  color: var(--ease-app-surface);
+}
+.kc-roi__metric-label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--kc-mid);
+}
+.kc-roi__metric--highlight .kc-roi__metric-label {
+  color: var(--ease-app-surface-soft);
+}
+.kc-roi__metric-value {
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  font-size: clamp(1.5rem, 2.8vw, 2rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.kc-roi__metric-sub {
+  font-size: var(--text-xs);
+  color: var(--kc-mid);
+}
+.kc-roi__metric--highlight .kc-roi__metric-sub {
+  color: var(--ease-app-surface-soft);
+}
+.kc-roi__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding-top: var(--space-4);
+}
+.kc-roi__note {
+  font-size: var(--text-xs);
+  color: var(--kc-mid);
+}
 
 /* ---------- FAQ ---------- */
 .kc-faq { display: grid; gap: 40px; }
@@ -825,6 +1031,7 @@ html:has(.kc-home) {
 }
 .kc-cta h2 {
   position: relative;
+  font-family: var(--font-outfit), system-ui, sans-serif;
   font-size: clamp(2rem, 4.6vw, 3.6rem);
   line-height: 1.06;
   letter-spacing: -0.035em;
@@ -877,7 +1084,7 @@ html:has(.kc-home) {
   background: var(--ease-bg);
   overflow: hidden;
   color: var(--ease-text);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-ibm-plex-sans), system-ui, sans-serif;
   font-size: 12px;
 }
 
