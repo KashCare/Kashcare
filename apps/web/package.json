@@ -5,6 +5,7 @@
   "description": "KashCare web: marketing site, public booking pages and the current Next.js practitioner workspace.",
   "scripts": {
     "dev": "next dev",
+    "prebuild": "npm run build -w @kashcare/shared --prefix ../..",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
