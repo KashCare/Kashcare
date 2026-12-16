@@ -1,6 +1,6 @@
 import { allows, isRole, type Action, type Membership, type Resource, type Role, type Scope } from "@kashcare/shared";
 
-import { forbidden, notFound } from "../common/api-error.js";
+import { ApiError, forbidden, notFound } from "../common/api-error.js";
 import type { Identity, SqlClient } from "../db/database.js";
 
 type MembershipRow = {
@@ -28,6 +28,12 @@ const toMembership = (row: MembershipRow): Membership => ({
   roles: row.roles.filter(isRole) as Role[],
 });
 
+/** Whether this session still needs the MFA step (see kashcare.mfa_required). */
+export async function mfaRequired(sql: SqlClient): Promise<boolean> {
+  const { rows } = await sql.query<{ required: boolean }>("select kashcare.mfa_required() as required");
+  return rows[0]?.required === true;
+}
+
 /** The caller's active practice memberships. Read as the caller, under RLS. */
 export async function listMemberships(sql: SqlClient, identity: Identity): Promise<Membership[]> {
   const { rows } = await sql.query<MembershipRow>(MEMBERSHIPS_SQL, [identity.userId, null]);
@@ -51,7 +57,11 @@ export async function requirePermission(
 ): Promise<Membership> {
   const { rows } = await sql.query<MembershipRow>(MEMBERSHIPS_SQL, [identity.userId, practiceId]);
   const membership = rows[0] ? toMembership(rows[0]) : null;
-  if (!membership) throw notFound("practice_not_found", "That practice wasn't found.");
+  if (!membership) {
+    // RLS hides every practice until the MFA step is done; say so rather than "not found".
+    if (await mfaRequired(sql)) throw new ApiError(401, "mfa_required", "Enter the code from your authenticator app to continue.");
+    throw notFound("practice_not_found", "That practice wasn't found.");
+  }
   if (!allows(membership.roles, resource, action, scope)) {
     throw forbidden("forbidden", "Your role doesn't allow this.");
   }

@@ -1,4 +1,4 @@
-import { AuthLayout } from "./sign-in";
+import { AuthLayout } from "@/components/auth-layout";
 
 /**
  * Shown instead of sign-in when the build has no Supabase project or API

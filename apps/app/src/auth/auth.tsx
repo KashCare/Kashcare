@@ -5,27 +5,65 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
  * browser; this context exposes only what screens need. It is written
  * against a small interface so tests can supply a fake.
  */
-export type AuthSession = { accessToken: string; email: string | null; userId: string };
+export type AuthSession = {
+  accessToken: string;
+  email: string | null;
+  userId: string;
+  aal: "aal1" | "aal2";
+  /** Signed in with a password, but has an authenticator app that must be used too. */
+  needsMfa: boolean;
+};
 
-export type SignInResult = { ok: true } | { ok: false; reason: "invalid_credentials" | "email_not_confirmed" | "rate_limited" | "unavailable" };
+export type SignInResult =
+  | { ok: true }
+  | { ok: false; reason: "invalid_credentials" | "email_not_confirmed" | "rate_limited" | "unavailable" };
+
+export type CodeResult = { ok: true } | { ok: false; reason: "invalid_code" | "rate_limited" | "unavailable" };
+
+export type MfaFactor = { id: string; name: string | null; status: "verified" | "unverified"; createdAt: string };
+
+export type TotpEnrollment = { factorId: string; qrCode: string; secret: string };
+
+export interface MfaAdapter {
+  listFactors(): Promise<MfaFactor[]>;
+  /** Second sign-in step with the user's authenticator app. */
+  verify(code: string): Promise<CodeResult>;
+  /** Starts adding an authenticator app; removes any half-finished attempt first. */
+  enroll(): Promise<TotpEnrollment>;
+  /** Finishes adding it with a code from the app. */
+  confirm(factorId: string, code: string): Promise<CodeResult>;
+  remove(factorId: string): Promise<{ ok: boolean }>;
+}
 
 export interface AuthAdapter {
   getSession(): Promise<AuthSession | null>;
   onChange(listener: (session: AuthSession | null) => void): () => void;
   signIn(email: string, password: string): Promise<SignInResult>;
   signOut(): Promise<void>;
+  mfa: MfaAdapter;
 }
 
-export type AuthState = { status: "loading" } | { status: "signed_out" } | { status: "signed_in"; session: AuthSession };
+/** Why the user was signed out without asking to be. */
+export type SignedOutNotice = "idle" | "expired";
+
+export type AuthState =
+  | { status: "loading" }
+  | { status: "signed_out"; notice?: SignedOutNotice }
+  | { status: "needs_mfa"; session: AuthSession }
+  | { status: "signed_in"; session: AuthSession };
 
 type AuthContextValue = {
   state: AuthState;
   signIn: AuthAdapter["signIn"];
-  signOut: () => Promise<void>;
+  signOut: (notice?: SignedOutNotice) => Promise<void>;
   getAccessToken: () => Promise<string | null>;
+  mfa: MfaAdapter;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+const stateFor = (session: AuthSession): AuthState =>
+  session.needsMfa ? { status: "needs_mfa", session } : { status: "signed_in", session };
 
 export function AuthProvider({ adapter, children }: { adapter: AuthAdapter; children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: "loading" });
@@ -33,7 +71,9 @@ export function AuthProvider({ adapter, children }: { adapter: AuthAdapter; chil
   useEffect(() => {
     let active = true;
     const apply = (session: AuthSession | null) => {
-      if (active) setState(session ? { status: "signed_in", session } : { status: "signed_out" });
+      if (!active) return;
+      // Keep the reason for a sign-out we started ourselves.
+      setState((previous) => (session ? stateFor(session) : previous.status === "signed_out" ? previous : { status: "signed_out" }));
     };
     adapter.getSession().then(apply, () => apply(null));
     const unsubscribe = adapter.onChange(apply);
@@ -43,15 +83,21 @@ export function AuthProvider({ adapter, children }: { adapter: AuthAdapter; chil
     };
   }, [adapter]);
 
-  const signOut = useCallback(async () => {
-    await adapter.signOut();
-    setState({ status: "signed_out" });
+  const signOut = useCallback(
+    async (notice?: SignedOutNotice) => {
+      setState({ status: "signed_out", notice });
+      await adapter.signOut().catch(() => undefined);
+    },
+    [adapter]
+  );
+
+  const getAccessToken = useCallback(async () => {
+    const session = await adapter.getSession();
+    return session && !session.needsMfa ? session.accessToken : null;
   }, [adapter]);
 
-  const getAccessToken = useCallback(async () => (await adapter.getSession())?.accessToken ?? null, [adapter]);
-
   const value = useMemo(
-    () => ({ state, signIn: adapter.signIn.bind(adapter), signOut, getAccessToken }),
+    () => ({ state, signIn: adapter.signIn.bind(adapter), signOut, getAccessToken, mfa: adapter.mfa }),
     [state, adapter, signOut, getAccessToken]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

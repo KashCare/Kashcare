@@ -27,6 +27,11 @@ export const meResponseSchema = z.object({
     email: z.string().nullable(),
     aal: z.enum(["aal1", "aal2"]),
   }),
+  /**
+   * True when the user has a verified MFA factor but this session hasn't
+   * completed the second step. Their practices stay hidden until it has.
+   */
+  mfaRequired: z.boolean(),
   memberships: z.array(membershipSchema),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;

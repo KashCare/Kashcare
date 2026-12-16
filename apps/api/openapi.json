@@ -146,6 +146,9 @@
                       ],
                       "additionalProperties": false
                     },
+                    "mfaRequired": {
+                      "type": "boolean"
+                    },
                     "memberships": {
                       "type": "array",
                       "items": {
@@ -199,6 +202,7 @@
                   },
                   "required": [
                     "user",
+                    "mfaRequired",
                     "memberships"
                   ],
                   "additionalProperties": false

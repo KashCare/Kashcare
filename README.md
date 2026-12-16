@@ -10,7 +10,15 @@ Phase 1 is being built in steps, each reviewed before the next:
 
 - **Steps 1–5:** the database foundations (schema, access rules, roles, invitations, audit trail), clients and episodes, notes and treatment plans, consent, and scheduling with public booking.
 - **DPDP data rights:** a request log, data export, erasure with retention, and a privacy notice in English and Hindi.
-- **Foundation for the new app (in review):** a monorepo with a NestJS API and a React + Vite therapist app on the same database. The API so far has health checks, `GET /v1/me` and a read-only client list, which proves tenant isolation through the API. The new app has sign-in and a "your practices" page.
+- **Foundation for the new app:**
+  - a monorepo with a NestJS API and a React + Vite therapist app on the same database;
+  - the API has health checks, `GET /v1/me` and a read-only client list, which proves tenant isolation through the API.
+- **App shell for the new app (in review):**
+  - sign-in, and two-step verification with an authenticator app (set up on the Account page, asked for at sign-in);
+  - a practice switcher, and navigation built from the user's role (sidebar on desktop, bottom bar on phones);
+  - a read-only client list (students in campus practices) with search and status filters;
+  - signing out after 15 minutes without activity, after a warning;
+  - pages load on demand.
 
 The web app's screens that aren't yet connected to the database (sessions, assessments, reports, finances, insights) still run on browser-only demo data.
 
@@ -115,7 +123,10 @@ CI (`.github/workflows/ci.yml`) runs all of these, the builds, `npm audit`, and 
   - errors return a stable code, never Postgres messages (which can quote personal data);
   - logs carry route patterns, statuses and request ids only: never query strings, bodies or tokens.
 - **The new app:**
-  - Supabase Auth is used for sign-in only, through `@supabase/auth-js` (the app has no database client);
+  - Supabase Auth is used for sign-in and two-step verification only, through `@supabase/auth-js` (the app has no database client);
+  - a user with an authenticator app sees nothing until they enter a code; the database enforces the same rule, since their practices stay hidden at `aal1`;
+  - cached practice data is dropped on sign-out or a change of user, and the API refusing a session signs the user out;
+  - after 15 minutes without activity in any open tab, it signs out, after a 2-minute warning;
   - all data goes through the API;
   - a test enforces this, along with "no secrets in the browser" and "only the three public environment values".
 - **Secrets:**

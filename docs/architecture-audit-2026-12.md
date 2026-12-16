@@ -266,3 +266,44 @@ The brief's Phase 1 (audit, architecture, database, auth, multi-tenancy) is larg
 - MFA step-up in the new app.
 - Route-level code splitting: the app bundle is 187 kB gzipped.
 - Verification against the real dev Supabase project, which needs the keys.
+
+## 11. App shell phase: what was built (for review)
+
+**Database**
+- One additive migration: `kashcare.mfa_required()`.
+  - It tells the API whether the caller's session still needs the MFA step. Until that step is done, RLS hides the user's practices.
+  - It reads nothing about other users.
+  - It has not been run against any live database.
+
+**API**
+- `GET /v1/me` returns `mfaRequired`.
+- A practice request at `aal1`, from a user with a verified factor, gets `401 mfa_required` rather than "not found".
+
+**App**
+- **Two-step verification:**
+  - TOTP set-up, with a QR code and a setup key, plus removal after a confirmation dialog;
+  - a code step at sign-in.
+  - Supabase's QR data URI isn't percent-encoded, so it is encoded before display. A test shows the image breaks without this.
+- **Shell:**
+  - a sidebar on desktop and a bottom bar on phones;
+  - navigation built from the permission table;
+  - a practice switcher that keeps the current page;
+  - a user with one practice goes straight into it.
+- **Client list (read-only):**
+  - search and a status filter, kept in the address;
+  - consent badges;
+  - "students" wording for campus practices;
+  - empty states that tell "none yet" apart from "no match".
+- **Session safety:**
+  - a 15-minute idle sign-out with a 2-minute warning, shared across tabs;
+  - cached data cleared on sign-out or a change of user;
+  - an API session refusal signs the user out, with an explanation.
+- **Loading:**
+  - every page loads on demand;
+  - libraries sit in long-lived chunks;
+  - the entry chunk is 11 kB, and about 190 kB gzipped loads in total for the first page.
+
+**Not done yet**
+- Recovery codes for a lost phone, and a practice-level "require two-step verification" policy.
+- Client detail pages and every write action: these come with each module's port.
+- Verification against the real dev Supabase project.

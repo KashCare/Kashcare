@@ -1,0 +1,20 @@
+import { allows, type Membership } from "@kashcare/shared";
+import { Building2, CircleUserRound, Users, type LucideIcon } from "lucide-react";
+
+import { clientWord } from "@/lib/me";
+
+export type NavItem = { to: string; label: string; Icon: LucideIcon; end?: boolean };
+
+/**
+ * The navigation, built from what the user can actually do. A screen appears
+ * here only once it exists and their role allows it.
+ */
+export function navItems(practice: Membership | null, practiceCount: number): NavItem[] {
+  const items: NavItem[] = [];
+  if (practice && allows(practice.roles, "client", "read")) {
+    items.push({ to: `/p/${practice.practiceId}/clients`, label: clientWord(practice), Icon: Users });
+  }
+  if (practiceCount > 1) items.push({ to: "/", label: "Practices", Icon: Building2, end: true });
+  items.push({ to: "/account", label: "Account", Icon: CircleUserRound });
+  return items;
+}

@@ -5,7 +5,7 @@ import { apiErrorSchema, meResponseSchema, type MeResponse } from "@kashcare/sha
 import { CurrentUser } from "../auth/auth.guard.js";
 import { openApiSchema } from "../common/openapi.js";
 import type { Database, Identity } from "../db/database.js";
-import { listMemberships } from "../practices/practice-access.js";
+import { listMemberships, mfaRequired } from "../practices/practice-access.js";
 import { DATABASE } from "../tokens.js";
 
 @ApiTags("me")
@@ -19,7 +19,10 @@ export class MeController {
   @ApiOkResponse({ schema: openApiSchema(meResponseSchema) })
   @ApiUnauthorizedResponse({ schema: openApiSchema(apiErrorSchema) })
   async me(@CurrentUser() identity: Identity): Promise<MeResponse> {
-    const memberships = await this.db.asUser(identity, (sql) => listMemberships(sql, identity));
-    return { user: { id: identity.userId, email: identity.email, aal: identity.aal }, memberships };
+    return this.db.asUser(identity, async (sql) => {
+      const user = { id: identity.userId, email: identity.email, aal: identity.aal };
+      if (await mfaRequired(sql)) return { user, mfaRequired: true, memberships: [] };
+      return { user, mfaRequired: false, memberships: await listMemberships(sql, identity) };
+    });
   }
 }

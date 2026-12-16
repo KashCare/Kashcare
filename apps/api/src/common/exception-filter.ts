@@ -18,6 +18,7 @@ const CODE = /^[a-z][a-z0-9_]{2,63}$/;
 
 const STATUS_BY_SQLSTATE: Record<string, number> = {
   P0002: 404, // raised not_found
+  "28000": 401, // raised not_authenticated / mfa_required
   "42501": 403, // insufficient privilege / RLS / raised forbidden
   "22023": 422, // raised business-rule violation (invalid parameter value)
   "23514": 422, // check violation / raised business rule
@@ -39,6 +40,12 @@ const GENERIC: Record<number, { code: string; message: string }> = {
   429: { code: "too_many_requests", message: "Too many requests. Wait a moment and try again." },
   503: { code: "unavailable", message: "The service is busy. Try again shortly." },
   500: { code: "internal_error", message: "Something went wrong on our side." },
+};
+
+/** Messages for database codes that deserve a specific explanation. */
+const KNOWN: Record<string, string> = {
+  mfa_required: "Enter the code from your authenticator app to continue.",
+  not_authenticated: "Sign in to continue.",
 };
 
 const generic = (status: number) => GENERIC[status] ?? (status >= 500 ? GENERIC[500] : GENERIC[400]);
@@ -73,7 +80,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
       const fallback = generic(status);
       const raised = CODE.test(exception.message) ? exception.message : null;
       code = status < 500 && raised ? raised : fallback.code;
-      message = fallback.message;
+      message = KNOWN[code] ?? fallback.message;
       if (code === "not_found_or_forbidden") status = 404;
     }
 

@@ -112,6 +112,33 @@ describe("GET /v1/me", () => {
   });
 });
 
+describe("MFA step-up", () => {
+  it("hides practices until a user with a verified factor completes the second step", async () => {
+    const user = world.users.ownerC;
+    await world.db.query("insert into auth.mfa_factors (user_id, status) values ($1, 'verified')", [user.id]);
+    try {
+      const aal1 = meResponseSchema.parse((await get("/v1/me", user)).body);
+      expect(aal1).toMatchObject({ mfaRequired: true, memberships: [] });
+      const list = await get(`/v1/practices/${world.tenants.C}/clients`, user);
+      expect(list.status).toBe(401);
+      expect(list.body.error).toMatchObject({ code: "mfa_required", message: "Enter the code from your authenticator app to continue." });
+
+      const token = await keys.sign(userClaims(user, { aal: "aal2" }));
+      const aal2 = await request(server).get("/v1/me").set("Authorization", `Bearer ${token}`);
+      expect(meResponseSchema.parse(aal2.body)).toMatchObject({ mfaRequired: false, memberships: [expect.objectContaining({ practiceId: world.tenants.C })] });
+      const listed = await request(server).get(`/v1/practices/${world.tenants.C}/clients`).set("Authorization", `Bearer ${token}`);
+      expect(listed.status).toBe(200);
+    } finally {
+      await world.db.query("delete from auth.mfa_factors where user_id = $1", [user.id]);
+    }
+  });
+
+  it("doesn't ask for MFA from someone without a factor", async () => {
+    const res = meResponseSchema.parse((await get("/v1/me", world.users.desk)).body);
+    expect(res.mfaRequired).toBe(false);
+  });
+});
+
 describe("tenant isolation through the API", () => {
   it("lets a practice member list their own clients", async () => {
     const res = await get(`/v1/practices/${world.tenants.A}/clients`, world.users.desk);

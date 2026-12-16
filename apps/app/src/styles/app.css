@@ -12,6 +12,7 @@
 :root {
   --font-outfit: "Outfit";
   --font-ibm-plex-sans: "IBM Plex Sans";
+  --kc-mobile-nav: 64px;
 }
 
 /* Tailwind utilities read the KashCare tokens: bg-primary, text-muted, rounded-lg ... */
