@@ -35,7 +35,7 @@ There are two ways to run the app:
 Never point this at production.
 
 1. Create a separate Supabase project for development.
-2. Under *Settings → Data API → Exposed schemas*, add `kashcare`. Do **not** expose `kashcare_private`.
+2. Under *Settings → Data API → Exposed schemas*, add `kashcare` and `kashcare_booking` (the public booking and privacy-notice functions). Do **not** expose `kashcare_private`.
 3. Apply the migrations in `supabase/migrations/` in filename order, using the Supabase CLI (`supabase db push`) or the SQL editor. They only add new objects and are safe to re-run.
 4. Optionally, seed the fictional demo practice:
    ```bash
@@ -119,9 +119,17 @@ These notes describe design choices that support compliance. **KashCare doesn't 
   - it records which fields changed, never their values;
   - retention is at least one year, and nothing is ever deleted.
 - **Data minimisation in logs:** application logs go through `app/lib/log.ts`, which only lets through ids, codes and counts, and never database error text.
-- **Data-principal rights:**
-  - clinical records are soft-deleted with a reason, never hard-deleted;
-  - export, correction and deletion workflows are planned for the Settings step of Phase 1.
+- **Privacy notice (DPDP Rule 3):**
+  - each practice has a public privacy notice at `/book/<practice>/privacy`, in English and Hindi, that names the practice as the Data Fiduciary, lists what is collected and why, says how long records are kept, explains the client's rights and names the grievance officer;
+  - the data-processing consent (`data_processing-v2`) carries the same notice points, can be shown in English or Hindi, and each consent records the language it was shown in;
+  - the booking form links to the notice; the booking consent covers contact details only, and no reminder or marketing consent is bundled with clinical consent.
+- **Data-principal rights (Privacy & data requests):**
+  - staff log access, correction, erasure and grievance requests with a reference (`DR-0001`), how they arrived and a reply-by date 30 days on; overdue requests are flagged;
+  - **access:** a client's data downloads as JSON. Front office gets the administrative record; the client's own clinician also gets the clinical record they can read (signed notes, plans, assessments). Each export needs a reason and is logged;
+  - **correction:** staff correct the record and close the request with what was changed (the audit log keeps which fields changed);
+  - **erasure:** an owner or clinic admin applies the request once care has ended. Contact details are removed straight away, and the record becomes read-only and can't be booked. Clinical records are kept for the practice's retention period (default 3 years after last contact, set in Privacy settings), then an admin completes the erasure, which removes the remaining identity;
+  - clinical records are otherwise soft-deleted with a reason, never hard-deleted.
+- **Not yet covered:** the content of signed clinical notes is kept (pseudonymised) after erasure is completed, because signed notes are immutable. Destroying it needs a decision on medico-legal retention. The `/form/<scale>` self-check page isn't tied to a practice, so it has no grievance contact yet.
 - **Security:**
   - optional MFA: once a user turns it on, the database refuses their requests until the session has passed MFA;
   - document links are planned as short-lived signed URLs from a private storage bucket;

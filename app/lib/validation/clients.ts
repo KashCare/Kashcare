@@ -151,6 +151,7 @@ export const consentSchema = z
     givenBy: z.enum(["client", "guardian"]),
     guardianId: z.string().optional().transform((value) => value || null),
     acknowledged: z.boolean(),
+    language: z.enum(["en", "hi"]).default("en"),
   })
   .superRefine((value, ctx) => {
     if (value.status === "granted" && !value.method) ctx.addIssue({ code: "custom", path: ["method"], message: "Say how consent was given." });

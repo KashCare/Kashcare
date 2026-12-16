@@ -7,7 +7,7 @@ import { logError } from "@/app/lib/log";
 import { DataError, getClientProfile, indiaToday } from "@/app/lib/server/practice-data";
 import { TENANCY_ENABLED } from "@/app/lib/server/tenancy";
 
-export const metadata = { title: "Client · KashCare" };
+export const metadata = { title: "Client" };
 
 type Params = Promise<{ id: string }>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

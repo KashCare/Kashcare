@@ -1,4 +1,4 @@
-import type { AssessmentDefinition, AuditEvent, AvailabilityPageData, BookingRequest, CalendarPageData, CalendarParticipant, CalendarSession, ClientOption, ConsentRecord, SessionMode, TimeOff, WaitlistEntry, AssessmentResult, ClientListItem, ClientProfileData, Clinician, EpisodePageData, NoteDetail, NotePageData, PracticeContext, TodayData, TreatmentPlan } from "@/app/lib/practice-types";
+import type { DataRequest, DataRequestsPageData, PrivacySettings, AssessmentDefinition, AuditEvent, AvailabilityPageData, BookingRequest, CalendarPageData, CalendarParticipant, CalendarSession, ClientOption, ConsentRecord, SessionMode, TimeOff, WaitlistEntry, AssessmentResult, ClientListItem, ClientProfileData, Clinician, EpisodePageData, NoteDetail, NotePageData, PracticeContext, TodayData, TreatmentPlan } from "@/app/lib/practice-types";
 import { EMPTY_INTAKE } from "@/app/lib/validation/clients";
 import type { PublicBookingPage, PublicSlot } from "@/app/lib/server/booking";
 
@@ -74,6 +74,7 @@ export const profile: ClientProfileData = {
     phone: "+91 90000 00001", email: null, preferredLanguage: "Kashmiri", referralSource: "School counsellor",
     emergencyContactName: "Parveen Fictional", emergencyContactPhone: "+91 90000 00002", emergencyContactRelation: "Mother",
     status: "active", primaryClinicianId: id(10), archivedAt: null, dischargedAt: null, createdAt: "2026-11-02T10:00:00+05:30",
+    erasureRequestedAt: null, retainUntil: null,
   },
   clinicianName: "Dr. Mehr Example",
   guardians: [{ linkId: id(600), guardianId: id(601), name: "Parveen Fictional", relationship: "Mother", phone: "+91 90000 00002", email: null, hasLegalAuthority: true }],
@@ -85,7 +86,7 @@ export const profile: ClientProfileData = {
   ],
   nextSessionAt: "2026-12-21T09:30:00+05:30",
   clinicians,
-  permissions: { edit: true, archive: true, discharge: true, reactivate: false, openEpisode: false, assignClinician: false, manageConsent: true, viewAudit: false },
+  permissions: { edit: true, archive: true, discharge: true, reactivate: false, openEpisode: false, assignClinician: false, manageConsent: true, viewAudit: false, exportData: true, logRequest: true },
 };
 
 export const episode: EpisodePageData = {
@@ -189,12 +190,12 @@ export const noteBaseSessions = noteBase.sessionOptions;
 
 const consent = (n: number, fields: Partial<ConsentRecord>): ConsentRecord => ({
   id: id(n), type: "therapy", status: "granted", method: "in_person_signature", givenBy: "guardian", guardianId: id(601), guardianName: "Parveen Fictional",
-  templateVersion: "therapy-v1", grantedAt: "2026-11-02T10:30:00+05:30", revokedAt: null, revokeReason: null, recordedByName: "Dr. Mehr Example", createdAt: "2026-11-02T10:30:00+05:30",
+  templateVersion: "therapy-v1", language: "en", grantedAt: "2026-11-02T10:30:00+05:30", revokedAt: null, revokeReason: null, recordedByName: "Dr. Mehr Example", createdAt: "2026-11-02T10:30:00+05:30",
   ...fields,
 });
 profile.consentHistory = [
   consent(900, {}),
-  consent(901, { type: "data_processing", templateVersion: "data_processing-v1" }),
+  consent(901, { type: "data_processing", templateVersion: "data_processing-v2", language: "hi" }),
   consent(902, { type: "telehealth", status: "pending", method: null, grantedAt: null, templateVersion: "telehealth-v1", createdAt: "2026-12-07T10:00:00+05:30" }),
   consent(903, { type: "information_sharing", status: "revoked", templateVersion: "information_sharing-v1", grantedAt: "2026-11-02T10:35:00+05:30", revokedAt: "2026-11-20T12:00:00+05:30", revokeReason: "Family asked to stop sharing with the school (fictional)" }),
 ];
@@ -300,3 +301,62 @@ export const publicSlots: PublicSlot[] = ["2026-12-15", "2026-12-16", "2026-12-1
     modes: (time >= "15:00" ? ["video"] : ["in_person", "video"]) as SessionMode[],
   }))
 );
+
+// ---------------------------------------------------------------------------
+// Privacy and data requests (DPDP)
+// ---------------------------------------------------------------------------
+export const restrictedProfile: ClientProfileData = {
+  ...profile,
+  practice: adminPractice,
+  client: {
+    ...profile.client, id: id(203), code: "C-0004", firstName: "Imran", lastName: "Demo", dateOfBirth: "1994-08-19", phone: null, email: null, referralSource: null,
+    emergencyContactName: null, emergencyContactPhone: null, emergencyContactRelation: null, status: "archived", archivedAt: "2026-12-10T11:00:00+05:30",
+    erasureRequestedAt: "2026-12-10T11:00:00+05:30", retainUntil: "2029-11-20",
+  },
+  guardians: [],
+  episodes: [{ id: id(310), status: "closed", startDate: "2026-03-02", endDate: "2026-11-20", clinicianId: id(12), clinicianName: "Rafiq Placeholder", unsignedNotes: 0, canOpen: false }],
+  nextSessionAt: null,
+  permissions: { edit: false, archive: false, discharge: false, reactivate: false, openEpisode: false, assignClinician: true, manageConsent: false, viewAudit: true, exportData: true, logRequest: true },
+};
+
+const request = (n: number, fields: Partial<DataRequest>): DataRequest => ({
+  id: id(n), reference: `DR-${String(n - 1100).padStart(4, "0")}`, kind: "access", status: "open", clientId: id(200), clientCode: "C-0001", clientName: "Asha Fictional",
+  clientRestricted: false, receivedVia: "phone", receivedOn: "2026-12-09", respondBy: "2027-01-08", requesterName: "Parveen Fictional", requesterRelation: "guardian",
+  contact: null, summary: "Asked for a copy of her daughter's records (fictional).", outcome: null, closedAt: null, closedByName: null, recordedByName: "Nusrat Admin",
+  createdAt: "2026-12-09T12:00:00+05:30", ...fields,
+});
+export const dataRequests: DataRequest[] = [
+  request(1101, { kind: "correction", clientId: id(201), clientCode: "C-0002", clientName: "Bilal Sample", requesterName: "Bilal Sample", requesterRelation: "self", receivedOn: "2026-11-10", respondBy: "2026-12-10", summary: "Phone number on file is out of date (fictional)." }),
+  request(1102, {}),
+  request(1103, { kind: "erasure", clientId: id(204), clientCode: "C-0005", clientName: "Kavya Mock", requesterName: "Kavya Mock", requesterRelation: "self", receivedVia: "email", contact: "kavya@example.test", summary: "Wants her data erased after moving away (fictional)." }),
+  request(1104, { kind: "grievance", clientId: null, clientCode: null, clientName: null, requesterName: "A. Visitor", requesterRelation: "other", receivedVia: "in_person", summary: "Unhappy that reception asked for their phone number twice (fictional)." }),
+];
+export const closedRequests: DataRequest[] = [
+  request(1100, { status: "completed", kind: "erasure", clientId: id(203), clientCode: "C-0004", clientName: "Imran Demo", clientRestricted: true, requesterName: "Imran Demo", requesterRelation: "self", receivedOn: "2026-12-05", respondBy: "2027-01-04", summary: "Asked for his data to be erased (fictional).", outcome: "Contact details removed and the record restricted. Clinical records are kept until 20 Nov 2029 under the practice's retention period, then erased.", closedAt: "2026-12-10T11:00:00+05:30", closedByName: "Nusrat Admin" }),
+];
+
+export const dataRequestsPage: DataRequestsPageData = {
+  practice: adminPractice,
+  requests: dataRequests,
+  holds: [
+    { clientId: id(203), clientCode: "C-0004", erasureRequestedAt: "2026-12-10T11:00:00+05:30", retainUntil: "2029-11-20", due: false },
+    { clientId: id(205), clientCode: "C-0006", erasureRequestedAt: "2023-02-01T11:00:00+05:30", retainUntil: "2026-12-01", due: true },
+  ],
+  clients: clientOptions,
+  filter: "open",
+  client: null,
+  canAdmin: true,
+  missingContact: false,
+};
+
+export const privacySettings: PrivacySettings = {
+  practiceSlug: "chinar-wellness",
+  practiceName: "Chinar Wellness Clinic",
+  legalName: "Chinar Wellness Private Limited (fictional)",
+  city: "Srinagar",
+  officer: "Nusrat Admin",
+  email: "privacy@chinar.example",
+  phone: "+911940000000",
+  retentionYears: 3,
+  bookingLive: true,
+};

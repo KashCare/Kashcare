@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BookingForm } from "./booking-form";
 import { fill, type BookingText } from "@/app/lib/i18n/booking";
+import { privacyNotice, type PrivacyContact } from "@/app/lib/privacy-notice";
+import type { ConsentLanguage } from "@/app/lib/consent-templates";
 import type { PublicBookingPage, PublicClinician, PublicSlot } from "@/app/lib/server/booking";
 import { addDays, istDateOf } from "@/app/lib/schedule";
 
@@ -35,6 +37,7 @@ export function BookingShell({ t, practice, children }: { t: BookingText; practi
       <footer className="kb-foot">
         <span>{t.timesIn}</span>
         <Link href="/book/cancel">{t.cancelLink}</Link>
+        {practice && <Link href={`/book/${practice.slug}/privacy`}>{t.privacyLink}</Link>}
         <span>{t.poweredBy}</span>
       </footer>
     </div>
@@ -175,6 +178,64 @@ export function ClinicianBookingView({
           </ol>
         </section>
       )}
+    </BookingShell>
+  );
+}
+
+/** A practice's privacy notice (DPDP), in English or Hindi, with its grievance contact. */
+export function PrivacyNoticeView({ t, contact, slug, language }: { t: BookingText; contact: PrivacyContact; slug: string; language: ConsentLanguage }) {
+  const notice = privacyNotice(contact, language);
+  const other: ConsentLanguage = language === "hi" ? "en" : "hi";
+  return (
+    <BookingShell t={t} practice={{ slug, name: contact.name, city: contact.city }}>
+      <article className="kb-notice" lang={language}>
+        <p className="kb-notice__lang" lang={other}>
+          <Link href={`/book/${slug}/privacy${other === "hi" ? "?lang=hi" : ""}`}>{other === "hi" ? "हिन्दी में पढ़ें" : "Read in English"}</Link>
+        </p>
+        <h1 className="kb-title">{notice.title}</h1>
+        <p className="kb-intro">{notice.intro}</p>
+        {notice.sections.map((section) => (
+          <section key={section.heading} className="kb-notice__section">
+            <h2>{section.heading}</h2>
+            <ul>
+              {section.body.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <section className="kb-card kb-notice__contact" aria-labelledby="kb-grievance">
+          <h2 id="kb-grievance">{notice.contactHeading}</h2>
+          {contact.officer || contact.email || contact.phone ? (
+            <dl>
+              {contact.officer && (
+                <div>
+                  <dt>{notice.labels.officer}</dt>
+                  <dd>{contact.officer}</dd>
+                </div>
+              )}
+              {contact.email && (
+                <div>
+                  <dt>{notice.labels.email}</dt>
+                  <dd>
+                    <a href={`mailto:${contact.email}`}>{contact.email}</a>
+                  </dd>
+                </div>
+              )}
+              {contact.phone && (
+                <div>
+                  <dt>{notice.labels.phone}</dt>
+                  <dd>
+                    <a href={`tel:${contact.phone}`}>{contact.phone}</a>
+                  </dd>
+                </div>
+              )}
+            </dl>
+          ) : (
+            <p>{notice.noContact}</p>
+          )}
+        </section>
+      </article>
     </BookingShell>
   );
 }

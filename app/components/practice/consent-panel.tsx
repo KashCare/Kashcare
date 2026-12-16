@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Badge, Card, type BadgeTone } from "../ui";
 import { Icon } from "../home/icons";
 import { confirmConsentAction, recordConsentAction, revokeConsentAction } from "@/app/clients/consent-actions";
-import { consentTemplate, CURRENT_CONSENT_VERSION } from "@/app/lib/consent-templates";
+import { CONSENT_LANGUAGE_LABELS, consentLanguages, consentWording, CURRENT_CONSENT_VERSION, type ConsentLanguage } from "@/app/lib/consent-templates";
 import { formatDate, formatDateTime } from "@/app/lib/format";
 import {
   CONSENT_LABELS,
@@ -93,7 +93,8 @@ export default function ConsentPanel({
                     {CONSENT_LABELS[r.type]} · {TONE[r.status].label.toLowerCase()}
                   </strong>
                   <span className="ka-row-sub">
-                    {describe(r)} · wording {r.templateVersion ?? "not recorded"} · recorded by {r.recordedByName ?? "—"} on {formatDateTime(r.createdAt)}
+                    {describe(r)} · wording {r.templateVersion ?? "not recorded"}
+                    {r.language !== "en" ? ` (${CONSENT_LANGUAGE_LABELS[r.language]})` : ""} · recorded by {r.recordedByName ?? "—"} on {formatDateTime(r.createdAt)}
                   </span>
                 </span>
                 <span />
@@ -106,20 +107,21 @@ export default function ConsentPanel({
   );
 }
 
-function Wording({ type }: { type: ConsentType }) {
-  const template = consentTemplate(CURRENT_CONSENT_VERSION[type]);
-  if (!template) return null;
+function Wording({ version, language }: { version: string | null; language: ConsentLanguage }) {
+  const wording = consentWording(version, language) ?? consentWording(version, "en");
+  if (!wording) return null;
   return (
-    <div className="ka-consent-wording">
-      <strong>{template.title}</strong>
-      <p>{template.summary}</p>
+    <div className="ka-consent-wording" lang={language}>
+      <strong>{wording.title}</strong>
+      <p>{wording.summary}</p>
       <ul>
-        {template.points.map((point) => (
+        {wording.points.map((point) => (
           <li key={point}>{point}</li>
         ))}
       </ul>
-      <small className="ka-muted">
-        Wording {template.version}. Sample text: review it with your legal adviser before use.
+      <small className="ka-muted" lang="en">
+        Wording {version}
+        {language !== "en" ? ` (${CONSENT_LANGUAGE_LABELS[language]})` : ""}. Sample text: review it with your legal adviser before use.
       </small>
     </div>
   );
@@ -172,10 +174,22 @@ function RecordFields({ errors, type, guardians, minor }: { errors: Record<strin
   const [status, setStatus] = useState<"granted" | "pending">("granted");
   const [givenBy, setGivenBy] = useState<"client" | "guardian">(minor ? "guardian" : "client");
   const eligible = guardians.filter((g) => g.hasLegalAuthority);
+  const version = CURRENT_CONSENT_VERSION[type];
+  const languages = consentLanguages(version);
+  const [language, setLanguage] = useState<ConsentLanguage>("en");
 
   return (
     <>
-      <Wording type={type} />
+      {languages.length > 1 && (
+        <SelectField label="Language shown to the client" name="language" value={language} onChange={(e) => setLanguage(e.target.value as ConsentLanguage)}>
+          {languages.map((l) => (
+            <option key={l} value={l}>
+              {CONSENT_LANGUAGE_LABELS[l]}
+            </option>
+          ))}
+        </SelectField>
+      )}
+      <Wording version={version} language={language} />
       <fieldset className="ka-fieldset">
         <legend>Status</legend>
         <div className="ka-role-options">
@@ -255,7 +269,7 @@ function ConfirmDialog({ clientId, record }: { clientId: string; record: Consent
     >
       {(errors) => (
         <>
-          <Wording type={record.type} />
+          <Wording version={record.templateVersion} language={record.language} />
           <MethodField error={errors.method} />
           <Acknowledge error={errors.acknowledged} who={record.givenBy === "guardian" ? (record.guardianName ?? "the guardian") : "the client"} />
         </>

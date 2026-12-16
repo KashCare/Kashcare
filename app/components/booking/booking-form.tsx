@@ -124,7 +124,13 @@ export function BookingForm({
       <p className="kb-hint">{t.privacyNote}</p>
       <label className="kb-agree">
         <input type="checkbox" name="agree" required aria-invalid={Boolean(err("agree")) || undefined} aria-describedby={err("agree") ? "kb-agree-error" : undefined} />
-        <span>{fill(t.agree, { practice: practiceName })}</span>
+        <span>
+          {fill(t.agree, { practice: practiceName })}{" "}
+          <a href={`/book/${practice}/privacy`} target="_blank" rel="noreferrer">
+            {fill(t.privacyAgreeLink, { practice: practiceName })}
+          </a>
+          .
+        </span>
       </label>
       {err("agree") && (
         <small className="kb-field__error" id="kb-agree-error">

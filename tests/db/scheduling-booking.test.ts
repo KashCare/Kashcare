@@ -279,13 +279,13 @@ describe("availability and public booking", () => {
     expect((await slots(10)).map((s) => s.starts_at.toISOString())).toContain(new Date(ist(10, "11:00")).toISOString());
   });
 
-  it("gives anon the four booking functions and nothing else", async () => {
+  it("gives anon the five booking functions and nothing else", async () => {
     const { rows } = await w.db.query<{ fn: string }>(`
       select n.nspname || '.' || p.proname as fn
         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname in ('kashcare', 'kashcare_private', 'kashcare_booking') and has_function_privilege('anon', p.oid, 'execute')
        order by 1`);
-    expect(rows.map((r) => r.fn)).toEqual(["kashcare_booking.cancel", "kashcare_booking.page", "kashcare_booking.request", "kashcare_booking.slots"]);
+    expect(rows.map((r) => r.fn)).toEqual(["kashcare_booking.cancel", "kashcare_booking.page", "kashcare_booking.privacy", "kashcare_booking.request", "kashcare_booking.slots"]);
     expect(await errorOf(anon("select * from kashcare.booking_requests"))).toMatch(/permission denied/);
     expect(await errorOf(anon("select kashcare.list_calendar($1, $2, $2)", [w.tenants.A, istDay(1)]))).toMatch(/permission denied/);
   });

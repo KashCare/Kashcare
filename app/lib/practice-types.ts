@@ -57,6 +57,9 @@ export type ClientDetails = {
   archivedAt: string | null;
   dischargedAt: string | null;
   createdAt: string;
+  /** Set once an erasure request has been applied: contact details are gone and the record is read-only. */
+  erasureRequestedAt: string | null;
+  retainUntil: string | null;
 };
 
 export type GuardianLink = {
@@ -81,6 +84,7 @@ export type ConsentRecord = {
   guardianId: string | null;
   guardianName: string | null;
   templateVersion: string | null;
+  language: "en" | "hi";
   grantedAt: string | null;
   revokedAt: string | null;
   revokeReason: string | null;
@@ -136,6 +140,8 @@ export type ClientProfileData = {
     assignClinician: boolean;
     manageConsent: boolean;
     viewAudit: boolean;
+    exportData: boolean;
+    logRequest: boolean;
   };
 };
 
@@ -441,6 +447,7 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   booking_pages: "Booking page",
   booking_requests: "Booking request",
   waitlist_entries: "Waitlist entry",
+  data_requests: "Data request",
 };
 
 // ---------------------------------------------------------------------------
@@ -553,3 +560,80 @@ export const SESSION_STATUS_LABELS: Record<SessionStatus, string> = {
 };
 export const WEEKDAY_LABELS = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 export const TIME_OF_DAY_LABELS = { any: "Any time", morning: "Mornings", afternoon: "Afternoons", evening: "Evenings" } as const;
+
+// ---------------------------------------------------------------------------
+// Data rights (DPDP)
+// ---------------------------------------------------------------------------
+export type DataRequestKind = "access" | "correction" | "erasure" | "grievance";
+export type DataRequestStatus = "open" | "completed" | "declined";
+export type DataRequestVia = "in_person" | "phone" | "email" | "letter" | "other";
+export type RequesterRelation = "self" | "guardian" | "nominee" | "other";
+
+export const DATA_REQUEST_KIND_LABELS: Record<DataRequestKind, string> = {
+  access: "Copy of their data",
+  correction: "Correction",
+  erasure: "Erasure",
+  grievance: "Grievance",
+};
+export const DATA_REQUEST_STATUS_LABELS: Record<DataRequestStatus, string> = { open: "Open", completed: "Completed", declined: "Declined" };
+export const DATA_REQUEST_VIA_LABELS: Record<DataRequestVia, string> = {
+  in_person: "In person",
+  phone: "Phone",
+  email: "Email",
+  letter: "Letter",
+  other: "Other",
+};
+export const REQUESTER_RELATION_LABELS: Record<RequesterRelation, string> = {
+  self: "The client",
+  guardian: "Parent or guardian",
+  nominee: "Nominee",
+  other: "Someone else",
+};
+
+export type DataRequest = {
+  id: string;
+  reference: string;
+  kind: DataRequestKind;
+  status: DataRequestStatus;
+  clientId: string | null;
+  clientCode: string | null;
+  clientName: string | null;
+  clientRestricted: boolean;
+  receivedVia: DataRequestVia;
+  receivedOn: string;
+  respondBy: string;
+  requesterName: string;
+  requesterRelation: RequesterRelation;
+  contact: string | null;
+  summary: string;
+  outcome: string | null;
+  closedAt: string | null;
+  closedByName: string | null;
+  recordedByName: string | null;
+  createdAt: string;
+};
+
+export type RetentionHold = { clientId: string; clientCode: string; erasureRequestedAt: string; retainUntil: string; due: boolean };
+
+export type PrivacySettings = {
+  practiceSlug: string;
+  practiceName: string;
+  legalName: string | null;
+  city: string | null;
+  officer: string | null;
+  email: string | null;
+  phone: string | null;
+  retentionYears: number;
+  bookingLive: boolean;
+};
+
+export type DataRequestsPageData = {
+  practice: PracticeContext;
+  requests: DataRequest[];
+  holds: RetentionHold[] | null;
+  clients: ClientOption[];
+  filter: "open" | "closed" | "all";
+  client: { id: string; code: string } | null;
+  canAdmin: boolean;
+  missingContact: boolean;
+};

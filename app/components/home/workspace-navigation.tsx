@@ -18,7 +18,8 @@ export type WorkspaceSection =
   | "finances"
   | "insights"
   | "team"
-  | "audit";
+  | "audit"
+  | "privacy";
 
 type NavItem = {
   id: string;
@@ -95,7 +96,8 @@ function NavLink({ entry, active, compact = false, onNavigate }: { entry: NavIte
 const accountItems: NavItem[] = [
   { id: "team", href: "/team", label: "Team", icon: "team", section: "team" },
   { id: "audit", href: "/audit", label: "Audit log", icon: "lock", section: "audit" },
-  { id: "profile", href: "/onboarding", label: "Practice profile", icon: "shield" },
+  { id: "privacy", href: "/data-requests", label: "Privacy & data requests", icon: "shield", section: "privacy" },
+  { id: "profile", href: "/onboarding", label: "Practice profile", icon: "home" },
   { id: "help", href: "/#faq", label: "Help center", icon: "alert" },
 ];
 

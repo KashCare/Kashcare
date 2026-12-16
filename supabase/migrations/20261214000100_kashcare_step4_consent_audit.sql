@@ -84,7 +84,10 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Consent history for one client, newest first.
 -- ---------------------------------------------------------------------------
-create or replace function kashcare.list_client_consents(p_client uuid)
+-- Dropped first: a later migration adds a column to its result, and re-running
+-- this file must not fail on the changed return type.
+drop function if exists kashcare.list_client_consents(uuid);
+create function kashcare.list_client_consents(p_client uuid)
 returns table (
   id uuid,
   type kashcare.consent_type,

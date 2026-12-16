@@ -47,6 +47,8 @@ const en = {
   cancelled: "Your request has been cancelled.",
   cancelNotFound: "We couldn't find a pending request with that reference and number.",
   cancelLink: "Cancel a request",
+  privacyLink: "Privacy and grievances",
+  privacyAgreeLink: "How {practice} uses your data",
   errors: {
     name: "Please enter your name.",
     phone: "Please enter a valid mobile number.",

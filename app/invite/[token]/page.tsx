@@ -3,7 +3,7 @@ import Link from "next/link";
 import AcceptForm from "./accept-form";
 
 // The token is a one-time secret: keep it out of Referer headers.
-export const metadata = { title: "Join a practice · KashCare", referrer: "no-referrer" as const };
+export const metadata = { title: "Join a practice", referrer: "no-referrer" as const };
 
 export default function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   return (

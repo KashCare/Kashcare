@@ -7,7 +7,7 @@ import { logError } from "@/app/lib/log";
 import { DataError, getEpisodePage } from "@/app/lib/server/practice-data";
 import { TENANCY_ENABLED } from "@/app/lib/server/tenancy";
 
-export const metadata = { title: "Episode · KashCare" };
+export const metadata = { title: "Episode" };
 
 type Params = Promise<{ id: string; episodeId: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;

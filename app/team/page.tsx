@@ -8,7 +8,7 @@ import { logError } from "@/app/lib/log";
 import { db, getSessionContext, TENANCY_ENABLED } from "@/app/lib/server/tenancy";
 import TeamManager, { type TeamInvitation, type TeamMember } from "./team-manager";
 
-export const metadata = { title: "Team · KashCare" };
+export const metadata = { title: "Team" };
 
 export default function TeamPage() {
   const Shell = TENANCY_ENABLED ? PracticeShell : WorkspaceShell;

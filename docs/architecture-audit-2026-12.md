@@ -1,0 +1,210 @@
+# KashCare: technical audit and architecture proposal
+
+*16 December 2026. Covers the `Kashcare` repository on `main`, including the uncommitted DPDP data-rights step.*
+
+This responds to the brief "KashCare – complete product re-architecture & development". As the brief asks, it covers what exists today, what is missing, what should be kept, migrated or rebuilt, and a proposed order of work. **No code has been changed for it.** Implementation waits for the architecture decision in section 6.
+
+---
+
+## 1. Summary
+
+- KashCare is no longer a static prototype. Over the last six build steps it has gained a **real, tested, multi-tenant clinical database**:
+  - 30 tables with row-level security forced on every one;
+  - an append-only audit trail;
+  - consent, episodes, notes, treatment plans, assessments, scheduling, public booking and DPDP data rights.
+- About half of the app's screens use that database. The other half (sessions, the assessment library, worksheets, reports, payments, insights) still run on **browser-only demo data**. They look finished but aren't functional. That's the biggest gap against the brief's rule "do not treat static demo data as real functionality".
+- The brief asks for a new stack: a React + Vite frontend, a NestJS API and Prisma or Drizzle. **The database layer should be kept whichever stack is chosen.** It is the most valuable and most security-critical part of the code, and it is tested against the real migrations.
+- My recommendation (section 6) is to keep the current Next.js + Supabase application and close the gaps in it. Moving to Vite + NestJS is workable, but only on the condition that the API still runs every query as the signed-in user, so database security keeps enforcing tenant isolation. Otherwise the move swaps a database-enforced guarantee for one that depends on application code.
+
+---
+
+## 2. What exists today (verified)
+
+### Stack
+
+| Layer | Today |
+|---|---|
+| Web app | Next.js 16.4 (App Router, server components, server actions), React 19.3, TypeScript |
+| Styling | Hand-written CSS design system (`design-system.css`, `ui.css`, `workspace.css`, about 5,000 lines) plus about 9,300 lines of marketing and global CSS. Tailwind 4 is installed but barely used. Shared Kashsam fonts, radii and motion; teal palette. |
+| Auth | Supabase Auth (email and password, password reset, optional MFA enforced in the database) |
+| Database | Supabase Postgres. 10 SQL migrations (about 5,800 lines). Schemas: `kashcare` (tables and API functions), `kashcare_private` (helpers, never exposed), `kashcare_booking` (the only functions anonymous visitors can call) |
+| Validation | Zod 4, with each schema shared by its form and server action |
+| Tests | Vitest: 231 tests, about 160 of them database tests running the real migrations in PGlite as Supabase's `authenticated`, `anon` and `service_role` roles. Playwright: 103 tests on desktop and phone. |
+| Size | About 20,600 lines of TypeScript/TSX |
+| Dependencies | 7 runtime packages. `npm audit`: 0 known vulnerabilities (16 Dec 2026). |
+
+### Database (real and tested)
+
+- **Tenancy:**
+  - three practice types: solo, clinic and campus. Locations exist for branches;
+  - 7 roles: owner, clinic admin, clinician, front desk, campus coordinator, plus client and guardian (reserved);
+  - invitations with hashed one-time tokens.
+- **Isolation:**
+  - every row carries `tenant_id`;
+  - links are composite `(tenant_id, id)` foreign keys, so a reference into another practice is impossible;
+  - RLS is forced on every table; anonymous users get nothing;
+  - no hard deletes.
+- **Clinical records:**
+  - readable only through `read_*` functions, which check the care team and log every read;
+  - signed notes are immutable, and changes are append-only amendments;
+  - clinical records are soft-deleted with a reason.
+- **Audit:** append-only, even for the service role. It records who, what, when, from where and why, and which fields changed but never their values.
+- **Consent:** separate purposes (therapy, data processing, information sharing, telehealth), versioned wording, English and Hindi for the DPDP notice. A minor's consent has to come from a guardian with legal authority, and the database enforces this.
+- **Scheduling:** sessions, group sessions, recurrence, availability, time off, waitlist, public booking pages with rate limits, and double-booking prevention in the database.
+- **DPDP data rights:** request log, JSON export, erasure with a retention hold, and a public privacy notice.
+- **Secrets:** the app always calls the database as the signed-in user. The service-role key is read only by the seed script, and a test enforces this.
+
+### Screens
+
+| Works on the database (with `NEXT_PUBLIC_KASHCARE_TENANCY=v1`) | Demo only (browser storage, no database) |
+|---|---|
+| Sign-up, onboarding, team and invitations | Sessions & notes overview page |
+| Today dashboard (sessions, note queue, consent gaps, follow-ups, overdue invoices) | Assessment library, live administration, results |
+| Clients: list, profile, lifecycle, guardians, consent | Worksheets & activities |
+| Episodes: intake, notes (SOAP, DAP, free-form, closure), sign and amend, treatment plans and goals, PHQ-9 and GAD-7 within an episode | Reports builder |
+| Calendar (day, week, team), booking requests, waitlist, hours and booking page | Payments / finances |
+| Public booking and cancellation pages | Practice insights |
+| Audit log viewer and CSV export | Role picker (`/choose-role`) |
+| Privacy and data requests, client export and erasure, public privacy notice | `/form/<scale>` client self-check (not tied to a practice) |
+
+The marketing site (home, pricing, ROI calculator) is static by design.
+
+### Environment variables (names only)
+
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_KASHCARE_TENANCY` (public); `NEXT_PUBLIC_SITE_URL` (optional); `SUPABASE_SERVICE_ROLE_KEY` (seed script only); `KASHCARE_SEED_TARGET`, `KASHCARE_DEMO_PASSWORD` and `KASHCARE_PRODUCTION_SUPABASE_URL` (seed safety checks). **There is no `.env.local` yet, so none of this has run against a live Supabase project.** All database behaviour has been verified only in PGlite.
+
+---
+
+## 3. Gaps against the brief
+
+| Area (brief section) | Today | Missing |
+|---|---|---|
+| Organisations (4) | Solo, clinic and campus practices; locations; roles; invitations | Workspace switcher (the app uses the user's first practice); per-branch access rules; practitioner profile pages |
+| App shell (5) | Sidebar, top bar, mobile bottom navigation | Global search, notifications, quick actions; the separate "Clinical Notes", "Treatment Plans" and "Client Progress" sections (today these live inside episodes) |
+| Clients (6) | Most fields, lifecycle, guardians, consent, episodes | Client timeline; document attachments (the table exists, but there's no storage bucket or upload); progress view |
+| Assessment library (7) | PHQ-9 and GAD-7 scoring in the database; a demo catalogue with licence notes | Searchable catalogue in the database, versioned items and scoring, licence records, assignments with secure client links, subscales, PDF reports, history charts, practitioner observations and approval |
+| Questionnaire builder (8) | `custom` assessment type in the schema | Builder UI, question types, conditional logic, versioning, clear labelling as "not a validated instrument" |
+| Clinical notes (9) | Templates, sign and lock, amendments, link to sessions and goals | Practitioner-created templates; draft version history (only signed versions are preserved) |
+| Treatment plans (10) | Goals, interventions, progress, review dates | Short- and long-term objectives, linking assessment findings to goals |
+| Resources (11) | Demo catalogue only | Resource library with distribution rights, assignment, completion tracking |
+| Client portal (12) | Roles reserved; no portal | Everything |
+| Scheduling (13) | Mostly complete | Reminders (no message sending yet); external calendar sync |
+| Billing (14) | Tables for invoices, items and payments; demo screen | Invoice workflow, packages, discounts, balances, reports, payment provider adapter. This was planned as Step 6. |
+| Analytics (5, 19) | Demo screen | Real reports built from the database |
+| AI assistance (15) | None (Phase 1 kept AI out on purpose) | Optional, modular, practitioner-approved drafting, only with consent and a data-processing agreement |
+| API docs (3, 21) | None. Server actions and database functions are the API. | OpenAPI/Swagger if external consumers are needed |
+
+---
+
+## 4. Architectural problems and limitations
+
+1. **Two parallel apps.** The demo store (`app/lib/demo-store.ts`, `demo-data.ts`) and the real database screens live side by side, switched by an environment flag. Demo screens look complete, which goes against brief rules 2 and 3. Each needs connecting to the database, or labelling "Demo" until it is.
+2. **Assessments are defined twice.** Once in `app/lib/assessments.ts` for the demo, and once as `kashcare.assessments` rows (jsonb items and scoring) in the database. The database model has no separate versions, licences, assignments, subscales or reports.
+3. **Single practice per user in the UI.** The data model supports several memberships, but the screens use the first one.
+4. **Global CSS is large.** It's consistent, but the marketing stylesheet alone is about 5,900 lines. It works, but it's harder to maintain than component-scoped styles or Tailwind utilities.
+5. **No outbound messaging.** Email is a mock adapter; there's no SMS or WhatsApp. Reminders and portal invitations depend on this.
+6. **No background jobs.** Reminders, retention-due checks and report generation need a scheduled worker, such as Supabase cron or an Edge Function.
+7. **Never run on live infrastructure.** The migrations, RLS and functions are tested in PGlite only, which is the main risk before any launch.
+
+### Security review
+
+| Strength | Gap |
+|---|---|
+| RLS forced on every table, with composite tenant keys | No HTTP security headers (Content-Security-Policy, frame-ancestors, HSTS, Referrer-Policy) in `next.config.ts` |
+| Database checks roles again behind every server action | MFA is optional for every role |
+| Audited reads of clinical records; append-only audit | No idle-session timeout |
+| No PHI in logs; `log.ts` strips values and database error text | No application-level rate limiting on sign-in (relies on Supabase defaults) |
+| Service-role key unused by the app; enforced by a test | Document storage not built (needs a private bucket and short-lived signed URLs) |
+| Demo login disabled in production builds | Demo login has fixed credentials in code (dev only, but remove before launch) |
+| 0 known dependency vulnerabilities | No backup and restore drill, and no incident or breach runbook |
+
+---
+
+## 5. Retain, migrate, rebuild
+
+| Part | Decision | Why |
+|---|---|---|
+| Database schema, RLS, functions, triggers, migrations | **Retain** (extend for assessments, portal, billing) | Tested, tenant-safe, and independent of the frontend. Any frontend or API can sit on it. |
+| Database and unit test suites | **Retain** | They are the safety net for every later change. |
+| Brand, design tokens, Kashsam foundations | **Retain** | Required by the brief and by the earlier decision to share foundations with KashPadhai. |
+| Database-backed screens (clients, episodes, notes, plans, calendar, booking, audit, privacy) | **Retain** (or port, if the stack changes) | Working and tested; the brief says not to destroy useful work. |
+| Demo screens (assessment library, worksheets, reports, payments, insights, sessions overview) | **Rebuild** on the database | They don't persist anything; their layouts can be reused. |
+| `app/lib/assessments.ts` scoring and catalogue | **Migrate** into versioned database records | One source of truth, so completed assessments stay reproducible. |
+| Demo store and role picker | **Retire** once each screen is connected | Avoids two sources of truth. |
+| Marketing site | **Retain** | Separate concern; can stay as it is under any app stack. |
+
+---
+
+## 6. The stack decision
+
+The brief asks for React + Vite + TanStack Query, a NestJS REST API with Swagger, and Prisma or Drizzle. These are the trade-offs.
+
+**What a separate API changes about security.**
+- Today every query runs as the signed-in user, so Postgres itself refuses another practice's rows even if application code has a bug.
+- A NestJS API usually connects as one privileged database user. Unless it switches to the caller's identity inside each transaction (`set local role authenticated` plus the caller's JWT claims), RLS stops protecting anything, and tenant isolation then depends on every query being written correctly.
+- Drizzle can do the per-transaction switch cleanly. Prisma makes it awkward.
+- Neither ORM can express the existing security-definer functions, triggers and policies, so the SQL migrations would stay hand-written either way.
+
+**Options:**
+
+| | A. Keep Next.js + Supabase (recommended) | B. Vite SPA + NestJS on the same database | C. Full rewrite as briefed (Prisma) |
+|---|---|---|---|
+| Database and RLS | Kept as is | Kept; NestJS calls the same functions as the user (Drizzle, per-request claims) | Re-modelled in Prisma; RLS likely bypassed |
+| Existing screens | Kept and extended | Ported screen by screen; Next.js keeps marketing and public booking until replaced | Rebuilt |
+| API docs | A versioned REST layer (route handlers + OpenAPI) added only where needed, such as the client portal, integrations and a future mobile app | Swagger from NestJS | Swagger from NestJS |
+| Time to the brief's Phase 2–3 features | Shortest: work goes straight into features | Longer: about one phase spent reaching parity first | Longest, and loses tested security logic |
+| Main risk | Next.js is outside the brief's preferred stack | Getting the per-request identity right; two deployables | Regressions in tenant isolation; months of rework |
+
+**Recommendation: A.** The brief's goals (modular domains, independent layers, API documentation, testability) are already met or can be added incrementally. The database is the backend, with clear domain modules, and the web app stays thin. If a separate API is a firm requirement, for a mobile app or because the team prefers NestJS, choose **B**, not C. **B** keeps the database and tests unchanged and moves one module at a time.
+
+---
+
+## 7. Proposed sequence (from where the project is now)
+
+The brief's Phase 1 (audit, architecture, database, auth, multi-tenancy) is largely done. The plan below maps the rest of the brief onto the current state. Each phase ends with typecheck, lint, unit, database and end-to-end tests, migration checks, role-permission tests and a mobile check, then stops for review.
+
+| Phase | Scope |
+|---|---|
+| **0. Go live on a development database** | Your development Supabase keys; apply the migrations; run the seed; fix whatever differs from PGlite. Add security headers. Commit the DPDP step. |
+| **1. Shell and honesty pass** | Workspace switcher, global search, notifications, quick actions. Every remaining demo screen is either connected or clearly labelled "Demo". |
+| **2. Billing** (was Step 6) | Invoices from sessions, packages, discounts, payments (mock provider adapter), balances, GST fields, clinic financial reports. Private document storage with signed URLs (receipts and client documents). |
+| **3. Assessment library** | Versioned catalogue (`assessments`, `assessment_versions`, `assessment_licences`, items, scoring configuration, subscales), favourites, assignment with secure client links, scoring engine driven by the stored configuration, reports with practitioner observations and approval, history charts, PDF. Ship only instruments whose licence permits digital use, with scoring taken from the published manuals. Licensed instruments can be imported only when a practice records its licence. |
+| **4. Questionnaire builder, resources, client portal** | Builder with question types, conditions and versions, labelled as non-validated. Resource library with distribution rights. Client portal (appointments, assigned assessments, intake, homework, shared documents), with no access to private notes. Messaging adapter for reminders (neutral text only). |
+| **5. Notes and plans depth, analytics** | Practitioner templates, draft version history, short- and long-term objectives, assessment findings linked to goals without turning scores into diagnoses. Real reports and analytics. |
+| **6. Optional AI assistance and production readiness** | Drafting aids that are off by default, run only after practice consent and a data-processing agreement, and are never saved without practitioner approval. Backups and a restore drill, monitoring, breach runbook, load testing, seed data and README (was Step 7). |
+
+---
+
+## 8. Decisions (16 December 2026)
+
+1. **Stack: option B.**
+   - A new React + Vite therapist app and a NestJS REST API (with OpenAPI/Swagger), built on the **existing** database, migrations, row-level security and tests.
+   - The API runs every query as the signed-in user (`set local role authenticated` plus the caller's JWT claims, per transaction, using Drizzle). Database security therefore keeps enforcing tenant isolation.
+   - Next.js keeps the marketing site and public booking until those are replaced. Screens move to the new app one module at a time.
+2. **Order:** the assessment library comes first after going live on a development database. Billing follows.
+3. **Campus practices** stay, alongside individual practitioners and clinics.
+4. **AI assistance** comes in the last phase only: off by default, enabled only with practice consent and a data-processing agreement, never saved without practitioner approval, and never producing diagnoses.
+
+## 9. Foundation plan for option B (next phase, for review)
+
+- **Repository:** an npm-workspaces monorepo.
+  - `apps/web`: today's Next.js app, moved without behaviour changes.
+  - `apps/app`: the new Vite therapist app.
+  - `apps/api`: NestJS.
+  - `packages/db`: the SQL migrations, PGlite test harness and generated Drizzle types.
+  - `packages/shared`: Zod schemas, permission table and types, shared by the API and the app.
+- **API identity:**
+  - NestJS verifies the Supabase access token (JWKS) on each request;
+  - it opens a transaction, sets `role authenticated` and `request.jwt.claims`, and then calls the existing `kashcare.*` functions and RLS-protected tables;
+  - the service-role key is never used for user requests.
+  - A test suite runs the API against PGlite to show that one practice can't read another's data through the API.
+- **Frontend:**
+  - React Router, TanStack Query, React Hook Form + Zod, Tailwind 4 and shadcn/ui, themed with the existing KashCare tokens (teal palette, Kashsam fonts, radii and motion);
+  - the session is held by Supabase Auth in the browser;
+  - the app talks only to the API.
+- **Order of moves:**
+  - foundation (repo, API identity, health checks, OpenAPI, CI checks);
+  - the app shell and sign-in;
+  - then the assessment library, built new in the new app;
+  - then the existing modules (clients, scheduling, notes) ported one at a time, each keeping its tests green.
+- **Prerequisite:** a development Supabase project and its keys in the environment, so the API can be verified against real Supabase Auth as well as PGlite.

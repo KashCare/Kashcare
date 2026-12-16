@@ -8,7 +8,7 @@ import { DataError, getNotePage } from "@/app/lib/server/practice-data";
 import { TENANCY_ENABLED } from "@/app/lib/server/tenancy";
 import type { SessionNoteTemplate } from "@/app/lib/practice-types";
 
-export const metadata = { title: "Session note · KashCare" };
+export const metadata = { title: "Session note" };
 
 type Params = Promise<{ id: string; episodeId: string; noteId: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;

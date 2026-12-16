@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { allows } from "@/app/lib/permissions";
-import { CURRENT_CONSENT_VERSION } from "@/app/lib/consent-templates";
+import { consentLanguages, CURRENT_CONSENT_VERSION } from "@/app/lib/consent-templates";
 import { logError, logEvent, userMessage } from "@/app/lib/log";
 import { db } from "@/app/lib/server/tenancy";
 import { getPractice } from "@/app/lib/server/practice-data";
@@ -37,9 +37,13 @@ export async function recordConsentAction(_previous: FormState, formData: FormDa
     givenBy: formData.get("givenBy") === "guardian" ? "guardian" : "client",
     guardianId: (formData.get("guardianId") as string | null) ?? undefined,
     acknowledged: formData.get("acknowledged") === "on",
+    language: formData.get("language") === "hi" ? "hi" : "en",
   });
   if (!parsed.success) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: issuesToFieldErrors(parsed.error) };
   const c = parsed.data;
+  const version = CURRENT_CONSENT_VERSION[c.type];
+  // Only record a language the wording actually exists in.
+  const language = consentLanguages(version).includes(c.language) ? c.language : "en";
 
   const { error } = await (await db()).from("consents").insert({
     tenant_id: practice.tenantId,
@@ -49,7 +53,8 @@ export async function recordConsentAction(_previous: FormState, formData: FormDa
     method: c.status === "granted" ? c.method : null,
     given_by: c.givenBy,
     guardian_id: c.givenBy === "guardian" ? c.guardianId : null,
-    template_version: CURRENT_CONSENT_VERSION[c.type],
+    template_version: version,
+    language,
   });
   if (error) {
     logError("consents.record_failed", error, { client_id: clientId.data });

@@ -12,6 +12,9 @@ import { AvailabilityView, BookingRequestsView, WaitlistView } from "@/app/compo
 import { BookingShell, ClinicianBookingView, PracticeBookingView } from "@/app/components/booking/booking-views";
 import { CancelForm } from "@/app/components/booking/booking-form";
 import { bookingText } from "@/app/lib/i18n/booking";
+import { DataRequestsView, PrivacySettingsView } from "@/app/components/practice/data-rights-views";
+import { PrivacyNoticeView } from "@/app/components/booking/booking-views";
+import { contactFromSettings } from "@/app/lib/privacy-contact";
 import * as fx from "./fixtures";
 import type { AuditFilters } from "@/app/lib/practice-types";
 
@@ -21,7 +24,8 @@ import type { AuditFilters } from "@/app/lib/practice-types";
  * /dev/practice-preview?view=today|today-admin|clients|client|episode|episode-signed|
  *   episode-notes|episode-plan|episode-plan-empty|episode-assessments|note-draft|note-signed|note-amend|client-admin|audit|audit-client|audit-empty|
  *   calendar|calendar-day|calendar-team|calendar-mine|requests|waitlist|availability|
- *   book-practice|book-clinician|book-form|book-cancel (public pages, no workspace frame)
+ *   data-requests|data-requests-clinician|data-requests-closed|privacy-settings|privacy-settings-readonly|client-restricted|
+ *   book-practice|book-clinician|book-form|book-cancel|book-privacy|book-privacy-hi (public pages, no workspace frame)
  */
 const NO_FILTERS: AuditFilters = { from: "", to: "", actor: "", action: "", entity: "", client: "", before: null };
 
@@ -39,7 +43,7 @@ export default function PreviewPage({ searchParams }: { searchParams: SearchPara
 async function Preview({ searchParams }: { searchParams: SearchParams }) {
   const view = String((await searchParams).view ?? "today");
   if (view.startsWith("book-")) return <PublicPreview view={view} />;
-  const active = view.startsWith("today") ? "home" : view.startsWith("note") ? "sessions" : view.startsWith("audit") ? "audit" : view.startsWith("calendar") || ["requests", "waitlist", "availability"].includes(view) ? "schedule" : "clients";
+  const active = view.startsWith("data-requests") || view.startsWith("privacy") ? "privacy" : view.startsWith("today") ? "home" : view.startsWith("note") ? "sessions" : view.startsWith("audit") ? "audit" : view.startsWith("calendar") || ["requests", "waitlist", "availability"].includes(view) ? "schedule" : "clients";
   let content;
   switch (view) {
     case "today-admin":
@@ -64,6 +68,24 @@ async function Preview({ searchParams }: { searchParams: SearchParams }) {
       break;
     case "client-admin":
       content = <ClientProfileView data={fx.adminProfile} today={fx.PREVIEW_DAY} />;
+      break;
+    case "data-requests":
+      content = <DataRequestsView data={fx.dataRequestsPage} today={fx.PREVIEW_DAY} retentionYears={3} />;
+      break;
+    case "data-requests-clinician":
+      content = <DataRequestsView data={{ ...fx.dataRequestsPage, practice: fx.practice, holds: null, canAdmin: false, missingContact: true }} today={fx.PREVIEW_DAY} retentionYears={3} />;
+      break;
+    case "data-requests-closed":
+      content = <DataRequestsView data={{ ...fx.dataRequestsPage, requests: fx.closedRequests, filter: "closed", holds: [] }} today={fx.PREVIEW_DAY} retentionYears={3} />;
+      break;
+    case "privacy-settings":
+      content = <PrivacySettingsView settings={fx.privacySettings} contact={contactFromSettings(fx.privacySettings)} origin="http://localhost:3000" canEdit />;
+      break;
+    case "privacy-settings-readonly":
+      content = <PrivacySettingsView settings={{ ...fx.privacySettings, bookingLive: false }} contact={contactFromSettings(fx.privacySettings)} origin="http://localhost:3000" canEdit={false} />;
+      break;
+    case "client-restricted":
+      content = <ClientProfileView data={fx.restrictedProfile} today={fx.PREVIEW_DAY} />;
       break;
     case "audit":
       content = <AuditView events={fx.auditEvents} filters={NO_FILTERS} members={fx.members} clientLabel={null} />;
@@ -157,6 +179,9 @@ function PublicPreview({ view }: { view: string }) {
       return <ClinicianBookingView t={t} page={fx.publicPage} clinician={clinician} slots={fx.publicSlots} from={fx.PREVIEW_DAY} today={fx.PREVIEW_DAY} selected={null} />;
     case "book-form":
       return <ClinicianBookingView t={t} page={fx.publicPage} clinician={clinician} slots={fx.publicSlots} from={fx.PREVIEW_DAY} today={fx.PREVIEW_DAY} selected={fx.publicSlots[1]} />;
+    case "book-privacy":
+    case "book-privacy-hi":
+      return <PrivacyNoticeView t={t} contact={contactFromSettings(fx.privacySettings)} slug={fx.privacySettings.practiceSlug} language={view === "book-privacy-hi" ? "hi" : "en"} />;
     case "book-cancel":
       return (
         <BookingShell t={t}>

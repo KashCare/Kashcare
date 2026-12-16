@@ -161,6 +161,7 @@ export async function listClientConsents(clientId: string): Promise<ConsentRecor
     guardianId: (r.guardian_id as string) ?? null,
     guardianName: (r.guardian_name as string) ?? null,
     templateVersion: (r.template_version as string) ?? null,
+    language: r.language === "hi" ? "hi" : "en",
     grantedAt: (r.granted_at as string) ?? null,
     revokedAt: (r.revoked_at as string) ?? null,
     revokeReason: (r.revoke_reason as string) ?? null,
@@ -253,6 +254,8 @@ function mapClient(r: Record<string, unknown>): ClientDetails {
     archivedAt: (r.archived_at as string) ?? null,
     dischargedAt: (r.discharged_at as string) ?? null,
     createdAt: r.created_at as string,
+    erasureRequestedAt: (r.erasure_requested_at as string) ?? null,
+    retainUntil: (r.retain_until as string) ?? null,
   };
 }
 
@@ -315,6 +318,7 @@ export async function getClientProfile(practice: PracticeContext, clientId: stri
   const frontOffice = isFrontOffice(practice);
   const clinician = isClinician(practice);
   const onCareTeam = clinician && (client.primaryClinicianId === practice.userId || episodes.some((e) => e.canOpen));
+  const restricted = client.erasureRequestedAt !== null;
 
   return {
     practice,
@@ -338,14 +342,17 @@ export async function getClientProfile(practice: PracticeContext, clientId: stri
     nextSessionAt: next,
     clinicians,
     permissions: {
-      edit: frontOffice || onCareTeam,
-      archive: client.status !== "archived" && (frontOffice || (clinician && client.primaryClinicianId === practice.userId)),
-      discharge: client.status !== "discharged" && onCareTeam,
-      reactivate: client.status !== "active" && (frontOffice || onCareTeam),
+      // An applied erasure request makes the record read-only.
+      edit: !restricted && (frontOffice || onCareTeam),
+      archive: !restricted && client.status !== "archived" && (frontOffice || (clinician && client.primaryClinicianId === practice.userId)),
+      discharge: !restricted && client.status !== "discharged" && onCareTeam,
+      reactivate: !restricted && client.status !== "active" && (frontOffice || onCareTeam),
       openEpisode: client.status === "active" && onCareTeam,
       assignClinician: frontOffice,
       manageConsent: client.status === "active" && (isBilling(practice) || onCareTeam),
       viewAudit: isAdmin(practice),
+      exportData: frontOffice || onCareTeam,
+      logRequest: frontOffice || onCareTeam,
     },
   };
 }

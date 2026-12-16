@@ -15,6 +15,7 @@ import {
 } from "@/app/lib/practice-types";
 import { ActionDialog } from "./action-dialog";
 import ConsentPanel from "./consent-panel";
+import { ExportDataDialog, LogRequestDialog } from "./data-rights-controls";
 import { ClientFields } from "./client-fields";
 import { TextAreaField, TextField } from "./form-controls";
 
@@ -106,7 +107,12 @@ export default function ClientProfileView({ data, today }: { data: ClientProfile
         </div>
       </header>
 
-      {client.status !== "active" && (
+      {client.erasureRequestedAt ? (
+        <p className="ka-banner ka-erasure-note" role="status">
+          <Icon name="lock" />
+          {`Erasure requested on ${formatDate(client.erasureRequestedAt)}. Contact details have been removed and this record is read-only. Clinical records are kept until ${formatDate(client.retainUntil)}, then erased.`}
+        </p>
+      ) : client.status !== "active" && (
         <p className="ka-banner" role="status">
           <Icon name="lock" />
           {client.status === "archived"
@@ -224,6 +230,20 @@ export default function ClientProfileView({ data, today }: { data: ClientProfile
               <p className="ka-muted">None recorded.{permissions.edit ? " Add one from Edit details." : ""}</p>
             )}
           </Card>
+
+          {(permissions.exportData || permissions.logRequest) && (
+            <Card title="Data rights" description="Requests from the client about their personal data: a copy, a correction, erasure or a grievance." padded>
+              <div className="ka-button-row">
+                {permissions.exportData && <ExportDataDialog clientId={client.id} clinical={data.episodes.some((e) => e.canOpen)} />}
+                {permissions.logRequest && !client.erasureRequestedAt && (
+                  <LogRequestDialog clients={[]} today={today} client={{ id: client.id, name }} label="Log a request" variant="secondary" />
+                )}
+              </div>
+              <Link className="ka-link-btn" href={`/data-requests?status=all&client=${client.id}`}>
+                <Icon name="shield" /> Requests for this client
+              </Link>
+            </Card>
+          )}
 
           {permissions.viewAudit && (
             <Card title="Access history" description="Who has viewed or changed this record, from the practice audit log." padded>
