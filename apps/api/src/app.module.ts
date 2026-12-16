@@ -1,0 +1,41 @@
+import { type DynamicModule, Module } from "@nestjs/common";
+import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+
+import { AuthGuard } from "./auth/auth.guard.js";
+import type { TokenVerifier } from "./auth/token-verifier.js";
+import { ClientsController } from "./clients/clients.controller.js";
+import { ApiExceptionFilter } from "./common/exception-filter.js";
+import type { ApiConfig } from "./config.js";
+import type { Database } from "./db/database.js";
+import { HealthController } from "./health/health.controller.js";
+import { MeController } from "./me/me.controller.js";
+import { API_CONFIG, DATABASE, TOKEN_VERIFIER } from "./tokens.js";
+
+export type ApiDependencies = {
+  config: ApiConfig;
+  database: Database;
+  verifier: TokenVerifier;
+  /** Requests per minute per client address. */
+  rateLimit?: number;
+};
+
+@Module({})
+export class ApiModule {
+  static register(deps: ApiDependencies): DynamicModule {
+    return {
+      module: ApiModule,
+      imports: [ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: deps.rateLimit ?? 300 }])],
+      controllers: [HealthController, MeController, ClientsController],
+      providers: [
+        { provide: API_CONFIG, useValue: deps.config },
+        { provide: DATABASE, useValue: deps.database },
+        { provide: TOKEN_VERIFIER, useValue: deps.verifier },
+        // Order matters: rate limit first, then authentication.
+        { provide: APP_GUARD, useClass: ThrottlerGuard },
+        { provide: APP_GUARD, useClass: AuthGuard },
+        { provide: APP_FILTER, useClass: ApiExceptionFilter },
+      ],
+    };
+  }
+}

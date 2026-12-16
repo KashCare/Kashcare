@@ -1,0 +1,27 @@
+{
+  "name": "@kashcare/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Types, permission table and Zod schemas shared by the KashCare web app, API and therapist app.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "src"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}

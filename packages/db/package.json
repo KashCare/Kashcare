@@ -1,0 +1,22 @@
+{
+  "name": "@kashcare/db",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KashCare database: SQL migrations (Supabase Postgres), and an in-memory PGlite harness that applies them for tests.",
+  "type": "module",
+  "exports": {
+    "./testing": "./tests/harness.ts",
+    "./fixtures": "./tests/fixtures.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@kashcare/shared": "*",
+    "@types/node": "^24.19.5",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}

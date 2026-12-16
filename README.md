@@ -6,63 +6,90 @@ A clinical-first practice management app for mental health professionals in Indi
 
 ## Status
 
-Phase 1 is being built in steps. **Step 1 (foundations)** is done:
+Phase 1 is being built in steps, each reviewed before the next:
 
-- the database schema and its access rules;
-- roles and team invitations;
-- the audit trail;
-- the onboarding wizard;
-- the test setup.
+- **Steps 1–5:** the database foundations (schema, access rules, roles, invitations, audit trail), clients and episodes, notes and treatment plans, consent, and scheduling with public booking.
+- **DPDP data rights:** a request log, data export, erasure with retention, and a privacy notice in English and Hindi.
+- **Foundation for the new app (in review):** a monorepo with a NestJS API and a React + Vite therapist app on the same database. The API so far has health checks, `GET /v1/me` and a read-only client list, which proves tenant isolation through the API. The new app has sign-in and a "your practices" page.
 
-The rest of the app (schedule, sessions and notes, clients, payments, insights) still runs on the browser-only demo data until later steps connect it to the database.
+The web app's screens that aren't yet connected to the database (sessions, assessments, reports, finances, insights) still run on browser-only demo data.
+
+## Repository layout
+
+An npm-workspaces monorepo:
+
+| Folder | What it is |
+|---|---|
+| `apps/web` | The Next.js app: marketing site, public booking and privacy pages, and the current practitioner workspace. |
+| `apps/api` | The KashCare API (NestJS). It runs every request as the signed-in user, so row-level security applies. OpenAPI document: `apps/api/openapi.json`. |
+| `apps/app` | The new therapist app (React, Vite, React Router, TanStack Query, React Hook Form + Zod, Tailwind and shadcn/ui-style components). It talks only to the API. |
+| `packages/db` | SQL migrations (`supabase/migrations/`) and the in-memory PGlite harness the database tests use. |
+| `packages/shared` | Permission table, role labels and the API contract (Zod schemas), shared by all three apps. |
 
 ## Running locally
 
+Needs Node 24 or later.
+
 ```bash
 npm install
-npm run dev            # http://localhost:3000
+npm run dev            # web app, http://localhost:3000
+npm run dev:api        # API, http://localhost:4000 (Swagger UI at /docs)
+npm run dev:app        # therapist app, http://localhost:5180
 ```
 
-There are two ways to run the app:
+The web app can run in two modes:
 
 | Mode | How | What you get |
 |---|---|---|
 | **Demo (default)** | Use the demo sign-in on `/login`. | Sample data kept in your browser only. Nothing touches a database. |
-| **Practice database** | Copy `.env.example` to `.env.local`, fill in a **development** Supabase project and set `NEXT_PUBLIC_KASHCARE_TENANCY=v1`. | Real sign-up, onboarding, team invitations and the audit trail. |
+| **Practice database** | Copy `apps/web/.env.example` to `apps/web/.env.local`, fill in a **development** Supabase project and set `NEXT_PUBLIC_KASHCARE_TENANCY=v1`. | Real sign-up, onboarding, team invitations and the audit trail. |
+
+The API and the new app need a development project too. Copy `apps/api/.env.example` and `apps/app/.env.example` to `.env.local` in the same folders. Without them, the API refuses to start and the app shows "Not connected yet".
 
 ### Setting up a development database
 
 Never point this at production.
 
-1. Create a separate Supabase project for development.
+1. Create a separate Supabase project for development. It must use the asymmetric JWT signing keys (the default for new projects): the API verifies tokens against the project's published keys and holds no shared secret.
 2. Under *Settings → Data API → Exposed schemas*, add `kashcare` and `kashcare_booking` (the public booking and privacy-notice functions). Do **not** expose `kashcare_private`.
-3. Apply the migrations in `supabase/migrations/` in filename order, using the Supabase CLI (`supabase db push`) or the SQL editor. They only add new objects and are safe to re-run.
-4. Optionally, seed the fictional demo practice:
+3. Apply the migrations in `packages/db/supabase/migrations/` in filename order, using the Supabase CLI (`supabase db push`, run from `packages/db`) or the SQL editor. They only add new objects and are safe to re-run.
+4. For the API, set a password for the `kashcare_api` role in the SQL editor (`alter role kashcare_api with password '…'`). Never put the password in a migration. Then use that role in the API's `DATABASE_URL`.
+5. Optionally, seed the fictional demo practice:
    ```bash
-   KASHCARE_SEED_TARGET=development KASHCARE_DEMO_PASSWORD='at-least-12-chars' npm run db:seed:demo
+   KASHCARE_SEED_TARGET=development KASHCARE_DEMO_PASSWORD='at-least-12-chars' npm run db:seed:demo -w @kashcare/web
    ```
 
 ## Tests
 
 ```bash
-npm test               # unit + database tests (Vitest)
-npm run test:unit
-npm run test:db        # migrations, tenant isolation, roles, audit
-npm run test:e2e       # Playwright smoke tests (desktop + phone), uses your installed Chrome
+npm test               # every unit, database and API test (Vitest)
+npm run test:db        # migrations, tenant isolation, roles, audit, the API role
+npm run test:e2e       # Playwright (desktop + phone) for the web app and the new app, uses your installed Chrome
+npm run typecheck
+npm run lint
 ```
 
-**How the database tests work**
+CI (`.github/workflows/ci.yml`) runs all of these, the builds, `npm audit`, and a check that `apps/api/openapi.json` matches the code.
+
+**How the database and API tests work**
 
 - They run the real migrations in **PGlite**, an in-memory Postgres, with a small stand-in for Supabase's `auth` schema. They need no network and no live database.
 - The checks run as Supabase's own roles: `authenticated`, `anon` and `service_role`.
 - They cover tenant isolation across every table, the permission table, append-only audit, signed-note locking, guardian consent for minors, MFA, and invitation tokens.
+- The API tests run the whole NestJS app over HTTP on the same PGlite database, with access tokens signed by a key made for the test run. They show that one practice can't read another's data through the API, and that forged, expired, anonymous and service-role tokens are refused.
+- The new app's browser tests mock Supabase Auth and the API at the network layer, and block every other outside request.
 
 ## Architecture
 
-- **Stack:** Next.js (App Router), Supabase Auth and Postgres, Zod, Vitest and Playwright.
+- **Stack:**
+  - web: Next.js (App Router);
+  - API: NestJS on node-postgres;
+  - app: React + Vite;
+  - shared: Supabase Auth and Postgres, Zod, Vitest and Playwright.
 - **Schemas:**
   - `kashcare` holds the tables and the API functions;
-  - `kashcare_private` holds helpers that are never exposed through the API.
+  - `kashcare_private` holds helpers that are never exposed through the API;
+  - `kashcare_booking` holds the anonymous public booking functions.
 - **Legacy objects are untouched:** the `public` schema and the legacy `create_my_workspace` function aren't changed or used.
 - **Tenancy:**
   - every row carries `tenant_id`;
@@ -77,15 +104,26 @@ npm run test:e2e       # Playwright smoke tests (desktop + phone), uses your ins
   - creating a practice, accepting an invitation, signing a note and soft-deleting each run as one database function;
   - each one writes its audit event in the same transaction.
 - **Two permission checks:**
-  - server actions check `app/lib/permissions.ts` before calling the database;
+  - the web app's server actions and the API check `packages/shared/src/permissions.ts` before calling the database;
   - the database checks again through row-level security and its functions;
   - tests keep the two in step.
+- **The API's identity:**
+  - every request needs a Supabase access token, verified against the project's published signing keys (ES256/RS256 only);
+  - the API then runs the whole request in one transaction: `set local role authenticated`, with the verified claims in `request.jwt.claims`, exactly as Supabase's own REST layer does;
+  - it connects as `kashcare_api`, a role with no privileges of its own, so a query that skipped that step would fail;
+  - in production it refuses to start if its connection role can bypass row-level security, or if a service-role or secret key is in its environment;
+  - errors return a stable code, never Postgres messages (which can quote personal data);
+  - logs carry route patterns, statuses and request ids only: never query strings, bodies or tokens.
+- **The new app:**
+  - Supabase Auth is used for sign-in only, through `@supabase/auth-js` (the app has no database client);
+  - all data goes through the API;
+  - a test enforces this, along with "no secrets in the browser" and "only the three public environment values".
 - **Secrets:**
-  - the app always calls the database as the signed-in user;
-  - the service-role key is read only by `scripts/seed-demo.mjs`, and a test enforces that.
+  - nothing calls the database with the service-role key at runtime;
+  - only `apps/web/scripts/seed-demo.mjs` reads it, and tests enforce that.
 - **Time and money:** timestamps are stored in UTC and shown in Asia/Kolkata. Money is stored in paise as integers.
 
-The full schema and access table are in [docs/database/step-1-schema.md](docs/database/step-1-schema.md).
+The full schema and access table are in [docs/database/step-1-schema.md](docs/database/step-1-schema.md). The plan for the new stack is in [docs/architecture-audit-2026-12.md](docs/architecture-audit-2026-12.md).
 
 ## Roles
 

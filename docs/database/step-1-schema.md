@@ -1,13 +1,13 @@
 # Step 1: Database schema and access rules (proposal)
 
-Status: **approved and implemented in Step 1** (`supabase/migrations/20261211000100`–`000500`). Nothing has been run against a live database yet.
+Status: **approved and implemented in Step 1** (`packages/db/supabase/migrations/20261211000100`–`000500`). Nothing has been run against a live database yet.
 
 Changes from the reviewed proposal:
 - **The database tests run in PGlite, an in-memory Postgres, not against the dev project.** They need no keys or network, so they can run on every change. A smaller run against the dev project can follow once you confirm the keys.
 - **Clinical tables grant `SELECT` on `(id, tenant_id)` only, not "no `SELECT`".** Postgres needs this for `UPDATE … WHERE id = …`. Content columns are still readable only through the audited `read_*` functions.
 - **Some functions move to the steps that need them.** Episode-metadata, transfer and consent-revoke functions come in Steps 2 and 4, and document storage-bucket policies with the documents feature.
 
-Stack: Supabase Postgres, Supabase Auth, row-level security (RLS) and SQL migrations in `supabase/migrations/`.
+Stack: Supabase Postgres, Supabase Auth, row-level security (RLS) and SQL migrations in `packages/db/supabase/migrations/`.
 
 ## 1. Key decisions
 
@@ -31,7 +31,7 @@ Stack: Supabase Postgres, Supabase Auth, row-level security (RLS) and SQL migrat
    - Examples: create a practice, sign a note, transfer an episode, record or revoke consent, record a payment, soft delete.
    - Each one runs in one transaction and writes its audit event in the same transaction.
 6. **Roles are checked twice.**
-   - First in Next.js server actions, through `app/lib/permissions.ts`, a typed copy of the access tables below.
+   - First in Next.js server actions and the API, through `packages/shared/src/permissions.ts`, a typed copy of the access tables below.
    - Then again by RLS and the functions. Tests check that the two agree.
 7. **The service-role key is used only in the seed script and the test setup.**
    - It is loaded through `src/lib/supabase/admin.ts`, which imports `server-only`, so any client bundle that imports it fails the build.

@@ -1,0 +1,92 @@
+@import "tailwindcss";
+@import "@fontsource/outfit/400.css";
+@import "@fontsource/outfit/600.css";
+@import "@fontsource/outfit/700.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-sans/700.css";
+@import "./tokens.css";
+
+/* Self-hosted fonts (no third-party font CDN). */
+:root {
+  --font-outfit: "Outfit";
+  --font-ibm-plex-sans: "IBM Plex Sans";
+}
+
+/* Tailwind utilities read the KashCare tokens: bg-primary, text-muted, rounded-lg ... */
+@theme inline {
+  --color-background: var(--kc-bg);
+  --color-surface: var(--kc-surface);
+  --color-surface-2: var(--kc-surface-2);
+  --color-surface-3: var(--kc-surface-3);
+  --color-foreground: var(--kc-text);
+  --color-foreground-2: var(--kc-text-2);
+  --color-muted: var(--kc-text-3);
+  --color-border: var(--kc-border);
+  --color-border-strong: var(--kc-border-strong);
+  --color-primary: var(--kc-primary);
+  --color-primary-hover: var(--kc-primary-hover);
+  --color-primary-soft: var(--kc-primary-soft);
+  --color-primary-softer: var(--kc-primary-softer);
+  --color-primary-border: var(--kc-primary-border);
+  --color-on-primary: var(--kc-on-primary);
+  --color-focus: var(--kc-focus);
+  --color-accent: var(--kc-accent);
+  --color-accent-soft: var(--kc-accent-soft);
+  --color-success: var(--kc-success);
+  --color-success-bg: var(--kc-success-bg);
+  --color-warning: var(--kc-warning);
+  --color-warning-bg: var(--kc-warning-bg);
+  --color-warning-border: var(--kc-warning-border);
+  --color-danger: var(--kc-danger);
+  --color-danger-bg: var(--kc-danger-bg);
+  --color-danger-border: var(--kc-danger-border);
+  --color-info: var(--kc-info);
+  --color-info-bg: var(--kc-info-bg);
+
+  --font-heading: var(--kc-font-heading);
+  --font-sans: var(--kc-font-body);
+
+  --radius-sm: var(--kc-radius-sm);
+  --radius-md: var(--kc-radius-md);
+  --radius-lg: var(--kc-radius-lg);
+  --radius-xl: var(--kc-radius-xl);
+
+  --shadow-xs: var(--kc-shadow-xs);
+  --shadow-sm: var(--kc-shadow-sm);
+  --shadow-md: var(--kc-shadow-md);
+  --shadow-lg: var(--kc-shadow-lg);
+
+  --ease-kc: var(--kc-ease);
+  --default-transition-duration: var(--kc-duration);
+  --default-transition-timing-function: var(--kc-ease);
+}
+
+@layer base {
+  html {
+    background: var(--kc-bg);
+    color: var(--kc-text);
+    font-family: var(--kc-font-body);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--kc-font-heading);
+    letter-spacing: -0.01em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--kc-focus);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}

@@ -208,3 +208,61 @@ The brief's Phase 1 (audit, architecture, database, auth, multi-tenancy) is larg
   - then the assessment library, built new in the new app;
   - then the existing modules (clients, scheduling, notes) ported one at a time, each keeping its tests green.
 - **Prerequisite:** a development Supabase project and its keys in the environment, so the API can be verified against real Supabase Auth as well as PGlite.
+
+## 10. Foundation phase: what was built (for review)
+
+**Repository**
+- npm-workspaces monorepo: `apps/web`, `apps/api`, `apps/app`, `packages/db`, `packages/shared`.
+- The Next.js app moved with `git mv` and no behaviour changes; its unit, database and browser tests pass unchanged.
+- The permission table now lives in `packages/shared` and is re-exported at its old path.
+
+**API (`apps/api`, NestJS 12)**
+- Supabase access tokens are verified against the project's JWKS (ES256/RS256 only).
+- Each request runs in one transaction: `set local role authenticated` plus the verified claims, then RLS and the `kashcare.*` functions.
+- Endpoints so far: `/health`, `/health/ready`, `GET /v1/me`, and a read-only `GET /v1/practices/:id/clients` (the isolation proof).
+- Other built-in protections:
+  - security headers;
+  - a CORS allowlist;
+  - a rate limit;
+  - a 100 kB body limit;
+  - errors that return stable codes only;
+  - PHI-free logs.
+- OpenAPI document at `/openapi.json`, also checked in as `apps/api/openapi.json`.
+
+**Database**
+- One new migration: the `kashcare_api` connection role.
+  - It has login but no privileges of its own (`NOINHERIT`); it can only switch to `authenticated`.
+  - No password is set in the migration.
+  - It has not been run against any live database.
+
+**App (`apps/app`, React + Vite)**
+- Sign-in through `@supabase/auth-js` only, and a "your practices" page from `GET /v1/me`.
+- Uses the KashCare tokens (a copy, with a test that keeps it identical to the web app's) and self-hosted Kashsam fonts.
+- An honest "Not connected yet" state when it isn't configured.
+
+**Tests and CI**
+- API tests run the whole NestJS app over HTTP on PGlite with every migration applied. They cover:
+  - tenant isolation;
+  - care-team scope;
+  - forged, expired, anonymous and service-role tokens;
+  - injected tenant claims;
+  - error and log hygiene.
+- The protections were checked by breaking them on purpose: removing the role switch, or removing the membership check, fails the tests.
+- The app's browser tests mock Supabase Auth and the API at the network layer, and block every other request.
+- `.github/workflows/ci.yml` runs:
+  - typecheck, lint and every test suite;
+  - the builds and `npm audit`;
+  - both browser suites;
+  - the OpenAPI drift check.
+
+**Decisions to confirm**
+1. The API connects as `kashcare_api` rather than `postgres`. On the dev project, this needs the migration plus a password set by hand.
+2. Supabase's asymmetric JWT signing keys are required; legacy HS256 secrets aren't supported. This avoids giving the API a secret that can also mint tokens.
+3. The Drizzle schema and types are deferred to the assessment-library phase. The SQL migrations remain the source of truth, and the API's queries are plain parameterised SQL calls to the existing functions.
+
+**Not done yet (next phase: app shell)**
+- Navigation and a practice switcher.
+- An idle timeout.
+- MFA step-up in the new app.
+- Route-level code splitting: the app bundle is 187 kB gzipped.
+- Verification against the real dev Supabase project, which needs the keys.
