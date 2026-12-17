@@ -239,6 +239,173 @@ export const assessmentReportResponseSchema = z.object({
 });
 export type AssessmentReportResponse = z.infer<typeof assessmentReportResponseSchema>;
 
+// ---------------------------------------------------------------------------
+// Billing (amounts in paise; dates as YYYY-MM-DD in India time)
+// ---------------------------------------------------------------------------
+const dateOnly = z.iso.date();
+const paise = z.number().int().min(0).max(10_000_000);
+export const MAX_INVOICE_LINES = 50;
+
+export const invoiceStatusSchema = z.enum(["draft", "issued", "partially_paid", "paid", "waived", "void"]);
+export type InvoiceStatus = z.infer<typeof invoiceStatusSchema>;
+export const paymentMethodSchema = z.enum(["upi", "card", "cash", "bank_transfer"]);
+export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+
+export const billingSettingsSchema = z.object({
+  practiceName: z.string(),
+  legalName: z.string().nullable(),
+  billingAddress: z.string().nullable(),
+  gstin: z.string().nullable(),
+  stateCode: z.string().nullable(),
+  sacCode: z.string().nullable(),
+  gstEnabled: z.boolean(),
+  invoiceDueDays: z.number().int(),
+  defaultFeePaise: z.number().int(),
+});
+export type BillingSettings = z.infer<typeof billingSettingsSchema>;
+
+const optionalText = (max: number) => z.string().trim().max(max).nullable();
+export const updateBillingSettingsRequestSchema = z
+  .object({
+    legalName: optionalText(120),
+    billingAddress: optionalText(300),
+    gstin: z.string().trim().toUpperCase().regex(/^([0-9]{2}[A-Z0-9]{13})?$/, "Enter a 15-character GSTIN.").nullable(),
+    stateCode: z.string().regex(/^([0-9]{2})?$/).nullable(),
+    sacCode: z.string().trim().regex(/^([0-9]{4,8})?$/, "Enter a 4 to 8 digit SAC code.").nullable(),
+    gstEnabled: z.boolean(),
+    invoiceDueDays: z.number().int().min(0).max(90),
+    defaultFeePaise: paise,
+  })
+  .strict();
+export type UpdateBillingSettingsRequest = z.infer<typeof updateBillingSettingsRequestSchema>;
+
+export const invoiceLineInputSchema = z
+  .object({
+    sessionId: z.guid().nullable().optional(),
+    description: z.string().trim().max(200).optional(),
+    amountPaise: paise.optional(),
+    waived: z.boolean().optional(),
+  })
+  .strict()
+  .refine((line) => line.sessionId || (line.description && line.amountPaise !== undefined), {
+    message: "A line needs a session, or a description and an amount.",
+  });
+export type InvoiceLineInput = z.infer<typeof invoiceLineInputSchema>;
+
+const linesSchema = z.array(invoiceLineInputSchema).min(1).max(MAX_INVOICE_LINES);
+const notesSchema = z.string().trim().max(500).nullable().optional();
+
+export const createInvoiceRequestSchema = z
+  .object({ clientId: z.guid(), lines: linesSchema, dueOn: dateOnly.nullable().optional(), notes: notesSchema })
+  .strict();
+export type CreateInvoiceRequest = z.infer<typeof createInvoiceRequestSchema>;
+
+export const updateInvoiceRequestSchema = z
+  .object({ lines: linesSchema, dueOn: dateOnly.nullable(), notes: notesSchema, placeOfSupply: z.string().regex(/^[0-9]{2}$/).nullable().optional() })
+  .strict();
+export type UpdateInvoiceRequest = z.infer<typeof updateInvoiceRequestSchema>;
+
+export const issueInvoiceRequestSchema = z.object({ issuedOn: dateOnly.optional() }).strict();
+export type IssueInvoiceRequest = z.infer<typeof issueInvoiceRequestSchema>;
+export const issuedInvoiceSchema = z.object({ number: z.string() });
+
+export const reasonRequestSchema = z.object({ reason: z.string().trim().min(3, "Give a short reason.").max(500) }).strict();
+export type ReasonRequest = z.infer<typeof reasonRequestSchema>;
+
+export const recordPaymentRequestSchema = z
+  .object({
+    amountPaise: z.number().int().min(1).max(100_000_000),
+    method: paymentMethodSchema,
+    receivedOn: dateOnly,
+    reference: z.string().trim().max(80).nullable().optional(),
+  })
+  .strict();
+export type RecordPaymentRequest = z.infer<typeof recordPaymentRequestSchema>;
+
+export const createdIdSchema = z.object({ id: z.guid() });
+export type CreatedId = z.infer<typeof createdIdSchema>;
+
+export const unbilledSessionSchema = z.object({
+  sessionId: z.guid(),
+  startsAt: z.string(),
+  kind: z.enum(["individual", "group"]),
+  status: z.enum(["completed", "no_show"]),
+  clinicianName: z.string().nullable(),
+  feePaise: z.number().int().nullable(),
+  description: z.string(),
+});
+export type UnbilledSession = z.infer<typeof unbilledSessionSchema>;
+export const unbilledSessionsResponseSchema = z.object({ sessions: z.array(unbilledSessionSchema) });
+
+export const invoiceSummarySchema = z.object({
+  id: z.guid(),
+  number: z.string().nullable(),
+  status: invoiceStatusSchema,
+  clientId: z.guid(),
+  clientName: z.string(),
+  clientCode: z.string(),
+  issuedOn: z.string().nullable(),
+  dueOn: z.string().nullable(),
+  totalPaise: z.number().int(),
+  paidPaise: z.number().int(),
+  overdue: z.boolean(),
+});
+export type InvoiceSummary = z.infer<typeof invoiceSummarySchema>;
+
+export const invoiceListQuerySchema = z.object({
+  status: z.enum(["draft", "open", "overdue", "paid", "void"]).optional(),
+  clientId: z.guid().optional(),
+});
+export type InvoiceListQuery = z.infer<typeof invoiceListQuerySchema>;
+export const invoiceListResponseSchema = z.object({ invoices: z.array(invoiceSummarySchema) });
+export type InvoiceListResponse = z.infer<typeof invoiceListResponseSchema>;
+
+export const invoiceDetailSchema = z.object({
+  id: z.guid(),
+  number: z.string().nullable(),
+  status: invoiceStatusSchema,
+  clientId: z.guid(),
+  billToName: z.string(),
+  billToCode: z.string(),
+  issuedOn: z.string().nullable(),
+  dueOn: z.string().nullable(),
+  subtotalPaise: z.number().int(),
+  cgstPaise: z.number().int(),
+  sgstPaise: z.number().int(),
+  igstPaise: z.number().int(),
+  totalPaise: z.number().int(),
+  paidPaise: z.number().int(),
+  gstRateBp: z.number().int(),
+  placeOfSupply: z.string().nullable(),
+  sacCode: z.string().nullable(),
+  notes: z.string().nullable(),
+  sellerName: z.string(),
+  sellerAddress: z.string().nullable(),
+  sellerGstin: z.string().nullable(),
+  sellerStateCode: z.string().nullable(),
+  voidedAt: z.string().nullable(),
+  voidReason: z.string().nullable(),
+  replacesInvoiceId: z.guid().nullable(),
+  replacesNumber: z.string().nullable(),
+  replacedById: z.guid().nullable(),
+  lines: z.array(
+    z.object({ id: z.guid(), sessionId: z.guid().nullable(), description: z.string(), amountPaise: z.number().int(), waived: z.boolean() })
+  ),
+  payments: z.array(
+    z.object({
+      id: z.guid(),
+      amountPaise: z.number().int(),
+      method: paymentMethodSchema,
+      reference: z.string().nullable(),
+      receivedAt: z.string(),
+      recordedByName: z.string().nullable(),
+      reversedAt: z.string().nullable(),
+      reverseReason: z.string().nullable(),
+    })
+  ),
+});
+export type InvoiceDetail = z.infer<typeof invoiceDetailSchema>;
+
 export const healthResponseSchema = z.object({ status: z.literal("ok") });
 export const readinessResponseSchema = z.object({ status: z.enum(["ok", "unavailable"]), database: z.enum(["ok", "unavailable"]) });
 

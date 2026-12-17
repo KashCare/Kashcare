@@ -1,5 +1,8 @@
 import { assessmentSummarySchema } from "@kashcare/shared";
 import type {
+  BillingSettings,
+  InvoiceDetail,
+  InvoiceListResponse,
   AssessmentDetail,
   AssessmentReportResponse,
   ClientAssessmentLinksResponse,
@@ -142,6 +145,9 @@ export const paths = {
   results: `${base}/clients/${CLIENT_ID}/assessment-results`,
   links: `${base}/clients/${CLIENT_ID}/assessment-links`,
   report: `${base}/clients/${CLIENT_ID}/assessment-report`,
+  billingSettings: `${base}/billing-settings`,
+  invoices: `${base}/invoices`,
+  unbilled: `${base}/clients/${CLIENT_ID}/unbilled-sessions`,
   open: "v1/public/assessment-links/open",
   submit: "v1/public/assessment-links/submit",
 };
@@ -314,11 +320,115 @@ export const REPORT: AssessmentReportResponse = {
   results: RESULTS.results,
 };
 
+// ---------------------------------------------------------------------------
+// Billing (fictional amounts, in paise)
+// ---------------------------------------------------------------------------
+export const SESSION_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5e";
+export const INVOICE_ID = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6f";
+export const PAYMENT_ID = "3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e70";
+
+export const BILLING_SETTINGS: BillingSettings = {
+  practiceName: CLINIC.practiceName,
+  legalName: "Fictional Valley Clinic LLP",
+  billingAddress: "1 Fictional Road, Bengaluru",
+  gstin: null,
+  stateCode: "29",
+  sacCode: null,
+  gstEnabled: false,
+  invoiceDueDays: 7,
+  defaultFeePaise: 150000,
+};
+
+export const UNBILLED = {
+  sessions: [
+    {
+      sessionId: SESSION_ID,
+      startsAt: "2026-12-10T05:30:00Z",
+      kind: "individual" as const,
+      status: "completed" as const,
+      clinicianName: "Dr Fictional Rao",
+      feePaise: 200000,
+      description: "Individual session, 10 Dec 2026",
+    },
+  ],
+};
+
+export const DRAFT: InvoiceDetail = {
+  id: INVOICE_ID,
+  number: null,
+  status: "draft",
+  clientId: CLIENT_ID,
+  billToName: "Fictional Meera",
+  billToCode: "KC-0001",
+  issuedOn: null,
+  dueOn: null,
+  subtotalPaise: 200000,
+  cgstPaise: 0,
+  sgstPaise: 0,
+  igstPaise: 0,
+  totalPaise: 200000,
+  paidPaise: 0,
+  gstRateBp: 0,
+  placeOfSupply: null,
+  sacCode: null,
+  notes: null,
+  sellerName: "Fictional Valley Clinic LLP",
+  sellerAddress: "1 Fictional Road, Bengaluru",
+  sellerGstin: null,
+  sellerStateCode: "29",
+  voidedAt: null,
+  voidReason: null,
+  replacesInvoiceId: null,
+  replacesNumber: null,
+  replacedById: null,
+  lines: [{ id: "4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f81", sessionId: SESSION_ID, description: "Individual session, 10 Dec 2026", amountPaise: 200000, waived: false }],
+  payments: [],
+};
+
+export const ISSUED: InvoiceDetail = {
+  ...DRAFT,
+  number: "INV/26-27/00001",
+  status: "partially_paid",
+  issuedOn: "2026-12-11",
+  dueOn: "2026-12-18",
+  paidPaise: 50000,
+  payments: [
+    {
+      id: PAYMENT_ID,
+      amountPaise: 50000,
+      method: "upi",
+      reference: "FICTIONAL-UTR",
+      receivedAt: "2026-12-12T06:30:00Z",
+      recordedByName: "Fictional Desk",
+      reversedAt: null,
+      reverseReason: null,
+    },
+  ],
+};
+
+export const INVOICES: InvoiceListResponse = {
+  invoices: [
+    {
+      id: INVOICE_ID,
+      number: "INV/26-27/00001",
+      status: "partially_paid",
+      clientId: CLIENT_ID,
+      clientName: "Fictional Meera",
+      clientCode: "KC-0001",
+      issuedOn: "2026-12-11",
+      dueOn: "2026-12-18",
+      totalPaise: 200000,
+      paidPaise: 50000,
+      overdue: false,
+    },
+  ],
+};
+
 type Answer = unknown | ApiRequestError;
 
 /**
  * An API fake that answers by path (POSTs by "POST <path>", public POSTs by
- * "PUBLIC <path>"). Each path takes a
+ * "PUBLIC <path>", PUTs by "PUT <path>"). Each path takes a
  * list of answers; the last one repeats.
  */
 export function fakeApi(answers: Record<string, Answer[]> = {}) {
@@ -332,6 +442,10 @@ export function fakeApi(answers: Record<string, Answer[]> = {}) {
     [paths.results]: [RESULTS],
     [paths.links]: [LINKS],
     [paths.report]: [REPORT],
+    [paths.billingSettings]: [BILLING_SETTINGS],
+    [paths.invoices]: [INVOICES],
+    [`${paths.invoices}/${INVOICE_ID}`]: [ISSUED],
+    [paths.unbilled]: [UNBILLED],
     ...answers,
   };
   const answer = (key: string) => {
@@ -345,6 +459,12 @@ export function fakeApi(answers: Record<string, Answer[]> = {}) {
     answer(path === "v1/me" ? "v1/me" : path.endsWith("/clients") ? "clients" : path)
   );
   const post = vi.fn(async (...[path]: [path: string, body: unknown, schema?: unknown]) => answer(`POST ${path}`));
+  const put = vi.fn(async (...[path]: [path: string, body: unknown, schema?: unknown]) => answer(`PUT ${path}`));
   const postPublic = vi.fn(async (...[path]: [path: string, body: unknown, schema?: unknown]) => answer(`PUBLIC ${path}`));
-  return { get, post, postPublic } as unknown as ApiClient & { get: typeof get; post: typeof post; postPublic: typeof postPublic };
+  return { get, post, put, postPublic } as unknown as ApiClient & {
+    get: typeof get;
+    post: typeof post;
+    put: typeof put;
+    postPublic: typeof postPublic;
+  };
 }

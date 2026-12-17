@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { useAuth } from "@/auth/auth";
 import { LinksCard, SendLinkButton, useClientLinks } from "@/components/assessments/links";
+import { InvoicesSection } from "@/components/billing/client-invoices";
 import { ScoreChart } from "@/components/assessments/score-chart";
 import { LoadError } from "@/components/load-error";
 import { Alert } from "@/components/ui/alert";
@@ -108,6 +109,8 @@ export function ClientPage() {
           </ul>
         )}
       </Card>
+
+      {allows(practice.roles, "billing", "read", "team") && <InvoicesSection clientId={person.id} />}
 
       {canReadResults ? (
         <ResultsSection clientId={person.id} clientName={person.name} episodes={canRecord ? openEpisodes : []} />

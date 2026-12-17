@@ -34,6 +34,14 @@ export const routes: RouteObject[] = [
                 lazy: async () => ({ Component: (await import("@/routes/record-assessment")).RecordAssessmentPage }),
               },
               { path: "clients/:clientId/report", lazy: async () => ({ Component: (await import("@/routes/report")).ReportPage }) },
+              { path: "billing", lazy: async () => ({ Component: (await import("@/routes/billing")).BillingPage }) },
+              { path: "billing/settings", lazy: async () => ({ Component: (await import("@/routes/billing-settings")).BillingSettingsPage }) },
+              { path: "billing/new", lazy: async () => ({ Component: (await import("@/routes/invoice-editor")).InvoiceEditorPage }) },
+              { path: "billing/invoices/:invoiceId", lazy: async () => ({ Component: (await import("@/routes/invoice")).InvoicePage }) },
+              {
+                path: "billing/invoices/:invoiceId/edit",
+                lazy: async () => ({ Component: (await import("@/routes/invoice-editor")).InvoiceEditorPage }),
+              },
               { path: "assessments", lazy: async () => ({ Component: (await import("@/routes/assessments")).AssessmentsPage }) },
               {
                 path: "assessments/:assessmentId",

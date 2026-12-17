@@ -442,3 +442,77 @@ Decisions (17 December 2026):
 - **Security review of the link design.** Points to check: hash-only storage, the single uniform error, the request limit, and the `anon` grant to `kashcare_api`.
 - **Legal review** of the client notice, the helpline wording and the scale licences.
 - Links can't be used until the migrations are applied to the development database, which needs your confirmation.
+
+## 14. Billing, part 1: what was built (for review)
+
+Decisions (17 December 2026):
+- billing is split in two;
+- GST is optional and off by default;
+- only owners, clinic admins and front desk create invoices and record payments;
+- an issued invoice is corrected by voiding it and reissuing, never by editing.
+
+**Database** (one migration, `20261221000100`; not run against any live database)
+- **Writes go through functions only.** Direct insert, update and delete on `invoices`, `invoice_items` and `payments` are revoked. Reading is unchanged: billing roles see every invoice, and clinicians see their own clients'. Guard triggers back up the functions, so even the database owner can't change an issued invoice or a recorded payment.
+- **Practice billing details:**
+  - New tenant fields: address, SAC code, whether GST applies, and how many days invoices are due in.
+  - The legal name, GSTIN, state and default fee can now be changed only through `update_billing_settings` (owners and clinic admins).
+  - Checks: the GSTIN's first two digits must match the state, and GST needs every detail filled in.
+- **Numbers on issue:**
+  - A draft has no number.
+  - Issuing gives the next number in that financial year's series (`INV/26-27/00001`), so issued numbers have no gaps. `invoices.number` is now nullable for drafts.
+  - Issuing records the practice's and the client's details as they are at that moment.
+  - The issue date can be today or up to 30 days back.
+- **Totals and GST in the database:**
+  - Waived lines are shown but not charged.
+  - GST is 18%: CGST + SGST when the place of supply is the practice's state, IGST otherwise, rounded half up to the paisa.
+  - Drafts follow the practice's current setting. Issued invoices keep their own.
+- **Sessions:**
+  - Only a client's completed or missed sessions can be billed.
+  - A session can be on only one invoice that isn't void. A lock prevents two drafts taking the same session at once.
+  - Lines are described from the session ("Individual session, 10 Dec 2026"), with no clinical detail.
+- **Mistakes:**
+  - A draft is discarded.
+  - An issued invoice is voided with a reason, once no payment stands against it, and can then be reissued once as a new draft.
+  - A payment recorded in error is reversed with a reason.
+  - Nothing is deleted.
+- **Payments** recorded by hand (cash, UPI, card, bank transfer) can't exceed what is owed. The invoice's status follows its payments.
+- **`overdue_invoices`** now ignores reversed payments.
+- **Test fixtures** now create invoices through the functions, and the isolation test expects "permission denied" for direct writes.
+
+**API** (owners, admins and front desk write; clinicians read their own clients')
+- **Billing settings:** `GET` and `PUT /v1/practices/:id/billing-settings`. Changing them needs the practice-update permission.
+- **Unbilled sessions:** `GET …/clients/:clientId/unbilled-sessions`.
+- **Invoices:**
+  - `GET` and `POST …/invoices`; `GET` and `PUT …/invoices/:invoiceId`.
+  - `POST` to `…/issue`, `…/discard`, `…/void` and `…/reissue`.
+- **Payments:** `POST …/payments` and `POST …/payments/:paymentId/reverse`.
+- **Checks:** the invoice must belong to the practice in the address. Every rule the database refuses comes back with a readable message.
+
+**App**
+- **Billing** (navigation item for billing roles): invoices filtered by Unpaid, Overdue, Drafts, Paid, Void or All, each with what is still owed.
+- **New invoice:**
+  - choose a client; their sessions not yet billed are added with the session fee;
+  - lines can be added, removed or waived, with amounts in rupees;
+  - optional due date and notes (with a warning not to include clinical details).
+- **Invoice page:** laid out to print or save as PDF. "Tax invoice" with the GST breakdown when GST applies, "Invoice" otherwise. Actions:
+  - Issue (with a date), Edit and Discard for a draft;
+  - Record a payment and Void for an issued invoice;
+  - Reverse for a payment;
+  - Reissue for a void invoice.
+- **Billing settings:** owners and admins edit them; front desk sees a summary. A note says whether GST applies is for the practice's accountant to decide.
+- **Client page:** the client's invoices. Billing roles can start a new one.
+- **Fix:** after signing in, the app now keeps the query part of the address it returns to (for example `?clientId=`).
+
+**Tests**
+- Database: 19 new tests (215 in total).
+- API: 8 new tests (69 in total).
+- App: 16 new unit tests (94 in total) and 2 new browser tests (26 in total).
+- A deliberately broken check fails its test in each case: overpayment, billing a session twice, the issued-invoice lock, GST rounding, and keeping the query after sign-in.
+
+**Open points for review**
+- **Legal and tax review:**
+  - GST treatment of the practice's services;
+  - whether a GST-exempt practice should issue a "bill of supply" rather than an "Invoice";
+  - the invoice format against GST rule 46.
+- **Retention:** issued invoices keep the client's name for tax records, which are usually kept longer than the default 3-year clinical retention. Completing an erasure doesn't remove it. This needs a lawyer's view.
+- **Part 2:** online payment through a mock gateway, refunds and billing reports.

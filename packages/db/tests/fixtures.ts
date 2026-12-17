@@ -64,7 +64,7 @@ export async function buildWorld() {
   const episodeA = randomUUID();
   const sessionA = randomUUID();
   const noteA = randomUUID();
-  const invoiceA = randomUUID();
+  let invoiceA = "";
 
   await asUser(db, desk, async (tx) => {
     await tx.query(
@@ -81,11 +81,12 @@ export async function buildWorld() {
       `insert into kashcare.session_participants (tenant_id, session_id, client_id) values ($1, $2, $3)`,
       [tenantA, sessionA, clientA]
     );
-    await tx.query(
-      `insert into kashcare.invoices (id, tenant_id, client_id, subtotal_paise, total_paise)
-       values ($1, $2, $3, 150000, 150000)`,
-      [invoiceA, tenantA, clientA]
+    // Invoices are written only through the billing functions.
+    const invoice = await tx.query<{ id: string }>(
+      `select kashcare.create_invoice($1, $2, '[{"description": "Fictional consultation", "amountPaise": 150000}]'::jsonb) as id`,
+      [tenantA, clientA]
     );
+    invoiceA = invoice.rows[0].id;
   });
 
   await asUser(db, clin1, async (tx) => {

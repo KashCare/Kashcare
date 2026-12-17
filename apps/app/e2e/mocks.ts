@@ -83,6 +83,24 @@ export async function mockServices(page: Page, options: Options = {}) {
   // Links made in this browser session, with their secret (the real API keeps only a hash).
   type Link = { id: string; token: string; assessmentId: string; shortName: string; episodeId: string; status: string; createdAt: string; expiresAt: string; completedAt: string | null; createdByName: string; resultId: string | null };
   const links: Link[] = [];
+  // Billing in this browser session. The real database calculates totals; this mirrors it without GST.
+  const SESSION_ID = "6c7d8e9f-0a1b-4c2d-8e3f-4a5b6c7d8e9f";
+  let billed = false;
+  type Invoice = { id: string; clientId: string; number: string | null; status: string; issuedOn: string | null; dueOn: string | null; lines: { id: string; sessionId: string | null; description: string; amountPaise: number; waived: boolean }[]; payments: { id: string; amountPaise: number; method: string; reference: string | null; receivedAt: string; recordedByName: string; reversedAt: null; reverseReason: null }[] };
+  const invoices: Invoice[] = [];
+  const totalOf = (inv: Invoice) => inv.lines.reduce((sum, l) => sum + (l.waived ? 0 : l.amountPaise), 0);
+  const paidOf = (inv: Invoice) => inv.payments.reduce((sum, p) => sum + p.amountPaise, 0);
+  const detailOf = (inv: Invoice) => {
+    const client = CLIENTS.find((c) => c.id === inv.clientId)!;
+    return {
+      id: inv.id, number: inv.number, status: inv.status, clientId: client.id, billToName: client.name, billToCode: client.code,
+      issuedOn: inv.issuedOn, dueOn: inv.dueOn, subtotalPaise: totalOf(inv), cgstPaise: 0, sgstPaise: 0, igstPaise: 0,
+      totalPaise: totalOf(inv), paidPaise: paidOf(inv), gstRateBp: 0, placeOfSupply: null, sacCode: null, notes: null,
+      sellerName: "Fictional Valley Clinic LLP", sellerAddress: "1 Fictional Road, Bengaluru", sellerGstin: null, sellerStateCode: "29",
+      voidedAt: null, voidReason: null, replacesInvoiceId: null, replacesNumber: null, replacedById: null,
+      lines: inv.lines, payments: inv.payments,
+    };
+  };
   const score = (body: { episodeId: string; assessmentId: string; answers: number[] }, viaLink: boolean) => {
     const used = SCALES.find((s) => s.id === body.assessmentId)!;
     const total = body.answers.reduce((sum, value, i) => sum + ((used.reverseItems as number[]).includes(i + 1) ? 3 - value : value), 0);
@@ -224,6 +242,46 @@ export async function mockServices(page: Page, options: Options = {}) {
     if (rest === "/assessments") return ok({ assessments: SCALES.map(summaryOf) });
     const scale = SCALES.find((s) => rest === `/assessments/${s.id}`);
     if (scale) return ok(scale);
+    if (rest === "/billing-settings") {
+      return ok({ practiceName: CLINIC.practiceName, legalName: "Fictional Valley Clinic LLP", billingAddress: "1 Fictional Road, Bengaluru", gstin: null, stateCode: "29", sacCode: null, gstEnabled: false, invoiceDueDays: 7, defaultFeePaise: 150000 });
+    }
+    if (/^\/clients\/[^/]+\/unbilled-sessions$/.test(rest)) {
+      return ok({ sessions: billed ? [] : [{ sessionId: SESSION_ID, startsAt: "2026-12-10T05:30:00Z", kind: "individual", status: "completed", clinicianName: "Dr Fictional Rao", feePaise: 200000, description: "Individual session, 10 Dec 2026" }] });
+    }
+    if (rest === "/invoices" && request.method() === "GET") {
+      const clientId = url.searchParams.get("clientId");
+      return ok({
+        invoices: invoices.filter((inv) => inv.status !== "void" && (!clientId || inv.clientId === clientId)).map((inv) => {
+          const d = detailOf(inv);
+          return { id: d.id, number: d.number, status: d.status, clientId: d.clientId, clientName: d.billToName, clientCode: d.billToCode, issuedOn: d.issuedOn, dueOn: d.dueOn, totalPaise: d.totalPaise, paidPaise: d.paidPaise, overdue: false };
+        }),
+      });
+    }
+    if (rest === "/invoices" && request.method() === "POST") {
+      const body = request.postDataJSON() as { clientId: string; lines: { sessionId?: string | null; description: string; amountPaise: number; waived?: boolean }[] };
+      seen.posts.push({ path: rest, body });
+      const id = `b1c2d3e4-f5a6-4b7c-8d9e-${String(invoices.length + 1).padStart(12, "0")}`;
+      invoices.push({ id, clientId: body.clientId, number: null, status: "draft", issuedOn: null, dueOn: null, payments: [],
+        lines: body.lines.map((l, i) => ({ id: `c1d2e3f4-a5b6-4c7d-8e9f-${String(i + 1).padStart(12, "0")}`, sessionId: l.sessionId ?? null, description: l.description, amountPaise: l.amountPaise, waived: l.waived ?? false })) });
+      billed = body.lines.some((l) => l.sessionId === SESSION_ID);
+      return ok({ id }, 201);
+    }
+    const invoiceMatch = /^\/invoices\/([^/]+)(?:\/(issue|payments))?$/.exec(rest);
+    const invoice = invoiceMatch && invoices.find((inv) => inv.id === invoiceMatch[1]);
+    if (invoice && !invoiceMatch[2]) return ok(detailOf(invoice));
+    if (invoice && invoiceMatch[2] === "issue") {
+      const body = request.postDataJSON() as { issuedOn: string };
+      seen.posts.push({ path: rest, body });
+      Object.assign(invoice, { status: "issued", number: "INV/26-27/00001", issuedOn: body.issuedOn, dueOn: body.issuedOn });
+      return ok({ number: invoice.number });
+    }
+    if (invoice && invoiceMatch[2] === "payments") {
+      const body = request.postDataJSON() as { amountPaise: number; method: string; receivedOn: string; reference: string | null };
+      seen.posts.push({ path: rest, body });
+      invoice.payments.push({ id: `d1e2f3a4-b5c6-4d7e-8f9a-${String(invoice.payments.length + 1).padStart(12, "0")}`, amountPaise: body.amountPaise, method: body.method, reference: body.reference, receivedAt: `${body.receivedOn}T06:30:00Z`, recordedByName: "Fictional Desk", reversedAt: null, reverseReason: null });
+      invoice.status = paidOf(invoice) >= totalOf(invoice) ? "paid" : "partially_paid";
+      return ok({ id: invoice.payments.at(-1)!.id }, 201);
+    }
     const linksMatch = /^\/clients\/([^/]+)\/(assessment-links|assessment-report)(?:\/([^/]+)\/cancel)?$/.exec(rest);
     if (linksMatch && CLIENTS.some((c) => c.id === linksMatch[1])) {
       const client = CLIENTS.find((c) => c.id === linksMatch[1])!;

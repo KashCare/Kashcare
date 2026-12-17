@@ -59,6 +59,13 @@ describe("sign-in", () => {
     await signIn();
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
   });
+
+  it("keeps the page's query after signing in", async () => {
+    const api = fakeApi({ "v1/me": [meWith({ ...CLINIC, roles: ["front_desk"] })] });
+    renderApp({ path: `/p/${CLINIC.practiceId}/billing?show=draft`, auth: fakeAuth(null), api });
+    await signIn();
+    expect(await screen.findByRole("button", { name: "Drafts" })).toHaveAttribute("aria-pressed", "true");
+  });
 });
 
 describe("two-step verification at sign-in", () => {

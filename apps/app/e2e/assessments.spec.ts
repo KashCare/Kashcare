@@ -145,3 +145,41 @@ test("sends a link, the client completes it without signing in, and the report p
   expect(seen.external).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("front desk bills a session, issues the invoice, records a payment and prints it", async ({ page }) => {
+  const seen = await mockServices(page, { memberships: [{ ...CLINIC, roles: ["front_desk"] }] });
+  const errors = watchConsole(page);
+  await page.goto(`/p/${CLINIC.practiceId}/clients/${CLIENT}`);
+  await signIn(page);
+
+  await page.getByRole("link", { name: "New invoice" }).click();
+  await expect(page.getByLabel("Line 1 (session)")).toHaveValue("Individual session, 10 Dec 2026");
+  await page.getByRole("button", { name: "Save as draft" }).click();
+  await expect(page.getByText(/This is a draft/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Issue" }).click();
+  await page.getByRole("button", { name: "Issue invoice" }).click();
+  await expect(page.getByText("INV/26-27/00001")).toBeVisible();
+
+  await page.getByRole("button", { name: "Record a payment" }).click();
+  await page.getByLabel("Paid by").selectOption("upi");
+  await page.getByLabel("Reference (optional)").fill("FICTIONAL-UTR-9");
+  await page.getByRole("button", { name: "Record payment" }).click();
+  await expect(page.getByText(/₹2,000.00 · UPI · FICTIONAL-UTR-9/)).toBeVisible();
+  await expect(page.getByText("To pay").locator("xpath=following-sibling::dd[1]")).toHaveText("₹0.00");
+  expect(seen.posts.at(-1)?.body).toMatchObject({ amountPaise: 200000, method: "upi", reference: "FICTIONAL-UTR-9" });
+
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Invoice", exact: true })).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+
+  await page.getByRole("link", { name: "Billing" }).first().click();
+  await page.getByRole("button", { name: "Paid", exact: true }).click();
+  await expect(page.getByRole("link", { name: /Fictional Meera/ })).toBeVisible();
+  // Nothing wider than the screen.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  expect(seen.external).toEqual([]);
+  expect(errors).toEqual([]);
+});

@@ -16,8 +16,8 @@ export function RequireAuth() {
   const { state } = useAuth();
   const location = useLocation();
   if (state.status === "loading") return <FullPageStatus>Loading…</FullPageStatus>;
-  if (state.status === "signed_out") return <Navigate to="/sign-in" replace state={{ from: location.pathname }} />;
-  if (state.status === "needs_mfa") return <Navigate to="/verify" replace state={{ from: location.pathname }} />;
+  if (state.status === "signed_out") return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
+  if (state.status === "needs_mfa") return <Navigate to="/verify" replace state={{ from: location.pathname + location.search }} />;
   return <AppShell email={state.session.email} />;
 }
 

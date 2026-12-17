@@ -25,6 +25,8 @@ export type ApiClient = {
   get<S extends z.ZodType>(path: string, schema: S, options?: GetOptions): Promise<z.infer<S>>;
   /** Sends JSON. With a schema the response body is validated and returned; without one, no body is expected. */
   post<S extends z.ZodType>(path: string, body: unknown, schema?: S): Promise<z.infer<S> | undefined>;
+  /** Replaces a resource. Like post, validates the response when a schema is given. */
+  put<S extends z.ZodType>(path: string, body: unknown, schema?: S): Promise<z.infer<S> | undefined>;
   /** For public endpoints (assessment links): sends no access token, even when someone is signed in. */
   postPublic<S extends z.ZodType>(path: string, body: unknown, schema?: S): Promise<z.infer<S> | undefined>;
 };
@@ -34,7 +36,7 @@ const UNEXPECTED = "KashCare sent an unexpected response. Try again.";
 
 export function createApiClient(baseUrl: string, getToken: TokenSource, fetchImpl: typeof fetch = fetch): ApiClient {
   async function send(
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "PUT",
     path: string,
     init: { query?: GetOptions["query"]; body?: unknown; signal?: AbortSignal; anonymous?: boolean }
   ) {
@@ -46,13 +48,14 @@ export function createApiClient(baseUrl: string, getToken: TokenSource, fetchImp
     }
     const headers: Record<string, string> = { Accept: "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
-    if (method === "POST") headers["Content-Type"] = "application/json";
+    const hasBody = method !== "GET";
+    if (hasBody) headers["Content-Type"] = "application/json";
     let response: Response;
     try {
       response = await fetchImpl(url, {
         method,
         headers,
-        body: method === "POST" ? JSON.stringify(init.body ?? {}) : undefined,
+        body: hasBody ? JSON.stringify(init.body ?? {}) : undefined,
         signal: init.signal,
         credentials: "omit",
         referrerPolicy: "no-referrer",
@@ -83,6 +86,10 @@ export function createApiClient(baseUrl: string, getToken: TokenSource, fetchImp
     },
     async post(path, payload, schema) {
       const { status, body } = await send("POST", path, { body: payload });
+      return schema ? validated(schema, status, body) : undefined;
+    },
+    async put(path, payload, schema) {
+      const { status, body } = await send("PUT", path, { body: payload });
       return schema ? validated(schema, status, body) : undefined;
     },
     async postPublic(path, payload, schema) {

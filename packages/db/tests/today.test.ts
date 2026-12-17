@@ -49,14 +49,16 @@ beforeAll(async () => {
   missingOverdueSession = await session(users.clin1, ids.clientA, rows[0].a, rows[0].b, ids.episodeA);
   missingRecentSession = await session(users.clin1, ids.clientA, rows[0].c, rows[0].d, ids.episodeA);
 
-  // An issued invoice that is overdue, partly paid.
-  const invoice = randomUUID();
-  await call(users.desk,
-    `insert into kashcare.invoices (id, tenant_id, client_id, status, issued_on, due_on, subtotal_paise, total_paise)
-     values ($1, $2, $3, 'partially_paid', current_date - 20, current_date - 5, 300000, 300000)`, [invoice, tenants.A, ids.clientA]);
-  await call(users.desk,
-    `insert into kashcare.payments (tenant_id, invoice_id, amount_paise, method, status, received_at) values ($1, $2, 100000, 'upi', 'succeeded', now())`,
-    [tenants.A, invoice]);
+  // An issued invoice that is overdue, partly paid. Issued 20 days ago,
+  // due 5 days ago, through the billing functions.
+  const created = await asUser(w.db, users.desk, (tx) =>
+    tx.query<{ id: string }>(
+      `select kashcare.create_invoice($1, $2, '[{"description": "Fictional consultation", "amountPaise": 300000}]'::jsonb,
+                                      kashcare_private.ist_today() - 5) as id`,
+      [tenants.A, ids.clientA]));
+  const invoice = created.rows[0].id;
+  await call(users.desk, `select kashcare.issue_invoice($1, kashcare_private.ist_today() - 20)`, [invoice]);
+  await call(users.desk, `select kashcare.record_payment($1, 100000, 'upi', kashcare_private.ist_today())`, [invoice]);
 });
 
 describe("today's sessions", () => {

@@ -67,7 +67,7 @@ describe("tenant isolation", () => {
     ];
     for (const sql of attempts) {
       expect(await errorOf(asUser(db, users.ownerB, (tx) => tx.query(sql))), sql).toMatch(
-        /row-level security|violates|must be an active clinician/
+        /row-level security|violates|must be an active clinician|permission denied/
       );
     }
   });
@@ -77,7 +77,9 @@ describe("tenant isolation", () => {
     expect(await affectedAs(db, users.ownerB, "update kashcare.tenants set name = 'Hijacked' where id = $1", [tenants.A])).toBe(0);
     expect(await affectedAs(db, users.ownerB, "update kashcare.clients set first_name = 'Hijacked' where id = $1", [ids.clientA])).toBe(0);
     expect(await affectedAs(db, users.ownerB, "update kashcare.notes set content = '{}' where id = $1", [ids.noteA])).toBe(0);
-    expect(await affectedAs(db, users.ownerB, "update kashcare.invoices set notes = 'x' where id = $1", [ids.invoiceA])).toBe(0);
+    // Invoices can't be written directly at all, and the billing functions don't find another practice's.
+    expect(await errorOf(affectedAs(db, users.ownerB, "update kashcare.invoices set notes = 'x' where id = $1", [ids.invoiceA]))).toMatch(/permission denied/);
+    expect(await errorOf(asUser(db, users.ownerB, (tx) => tx.query("select kashcare.issue_invoice($1)", [ids.invoiceA])))).toBe("invoice_not_found");
   });
 
   it("audited read functions refuse another practice's records", async () => {
