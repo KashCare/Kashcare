@@ -13,12 +13,17 @@ Phase 1 is being built in steps, each reviewed before the next:
 - **Foundation for the new app:**
   - a monorepo with a NestJS API and a React + Vite therapist app on the same database;
   - the API has health checks, `GET /v1/me` and a read-only client list, which proves tenant isolation through the API.
-- **App shell for the new app (in review):**
+- **App shell for the new app:**
   - sign-in, and two-step verification with an authenticator app (set up on the Account page, asked for at sign-in);
   - a practice switcher, and navigation built from the user's role (sidebar on desktop, bottom bar on phones);
   - a read-only client list (students in campus practices) with search and status filters;
   - signing out after 15 minutes without activity, after a warning;
   - pages load on demand.
+- **Assessment library, part 1 (in review):**
+  - PHQ-9, GAD-7 and the Rosenberg Self-Esteem Scale, each with its source and licence position (not yet legally reviewed);
+  - scored in the database exactly as published; Rosenberg is a total only, because its publisher gives no cut-offs;
+  - clinicians record results in session from a client's page and see each client's results over time;
+  - a result entered in error is removed with a reason; results can't be edited.
 
 The web app's screens that aren't yet connected to the database (sessions, assessments, reports, finances, insights) still run on browser-only demo data.
 

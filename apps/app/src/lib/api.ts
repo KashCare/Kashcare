@@ -23,42 +23,60 @@ type GetOptions = { signal?: AbortSignal; query?: Record<string, string | undefi
 
 export type ApiClient = {
   get<S extends z.ZodType>(path: string, schema: S, options?: GetOptions): Promise<z.infer<S>>;
+  /** Sends JSON. With a schema the response body is validated and returned; without one, no body is expected. */
+  post<S extends z.ZodType>(path: string, body: unknown, schema?: S): Promise<z.infer<S> | undefined>;
 };
 
 const NETWORK = "Can't reach KashCare. Check your connection and try again.";
 const UNEXPECTED = "KashCare sent an unexpected response. Try again.";
 
 export function createApiClient(baseUrl: string, getToken: TokenSource, fetchImpl: typeof fetch = fetch): ApiClient {
+  async function send(method: "GET" | "POST", path: string, init: { query?: GetOptions["query"]; body?: unknown; signal?: AbortSignal }) {
+    const token = await getToken();
+    if (!token) throw new ApiRequestError(401, "not_authenticated", "Sign in to continue.");
+    const url = new URL(path, `${baseUrl}/`);
+    for (const [key, value] of Object.entries(init.query ?? {})) {
+      if (value !== undefined && value !== "") url.searchParams.set(key, value);
+    }
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: "application/json" };
+    if (method === "POST") headers["Content-Type"] = "application/json";
+    let response: Response;
+    try {
+      response = await fetchImpl(url, {
+        method,
+        headers,
+        body: method === "POST" ? JSON.stringify(init.body ?? {}) : undefined,
+        signal: init.signal,
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+      });
+    } catch (error) {
+      if ((error as Error).name === "AbortError") throw error;
+      throw new ApiRequestError(0, "network_error", NETWORK);
+    }
+    const body: unknown = response.status === 204 ? null : await response.json().catch(() => null);
+    if (!response.ok) {
+      const parsed = apiErrorSchema.safeParse(body);
+      if (parsed.success) throw new ApiRequestError(response.status, parsed.data.error.code, parsed.data.error.message);
+      throw new ApiRequestError(response.status, "unexpected_response", UNEXPECTED);
+    }
+    return { status: response.status, body };
+  }
+
+  const validated = <S extends z.ZodType>(schema: S, status: number, body: unknown): z.infer<S> => {
+    const parsed = schema.safeParse(body);
+    if (!parsed.success) throw new ApiRequestError(status, "unexpected_response", UNEXPECTED);
+    return parsed.data;
+  };
+
   return {
     async get(path, schema, options = {}) {
-      const token = await getToken();
-      if (!token) throw new ApiRequestError(401, "not_authenticated", "Sign in to continue.");
-      const url = new URL(path, `${baseUrl}/`);
-      for (const [key, value] of Object.entries(options.query ?? {})) {
-        if (value !== undefined && value !== "") url.searchParams.set(key, value);
-      }
-      let response: Response;
-      try {
-        response = await fetchImpl(url, {
-          method: "GET",
-          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-          signal: options.signal,
-          credentials: "omit",
-          referrerPolicy: "no-referrer",
-        });
-      } catch (error) {
-        if ((error as Error).name === "AbortError") throw error;
-        throw new ApiRequestError(0, "network_error", NETWORK);
-      }
-      const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        const parsed = apiErrorSchema.safeParse(body);
-        if (parsed.success) throw new ApiRequestError(response.status, parsed.data.error.code, parsed.data.error.message);
-        throw new ApiRequestError(response.status, "unexpected_response", UNEXPECTED);
-      }
-      const parsed = schema.safeParse(body);
-      if (!parsed.success) throw new ApiRequestError(response.status, "unexpected_response", UNEXPECTED);
-      return parsed.data;
+      const { status, body } = await send("GET", path, { query: options.query, signal: options.signal });
+      return validated(schema, status, body);
+    },
+    async post(path, payload, schema) {
+      const { status, body } = await send("POST", path, { body: payload });
+      return schema ? validated(schema, status, body) : undefined;
     },
   };
 }

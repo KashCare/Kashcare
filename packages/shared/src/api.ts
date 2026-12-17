@@ -59,6 +59,114 @@ export type ClientListItem = z.infer<typeof clientListItemSchema>;
 export const clientListResponseSchema = z.object({ clients: z.array(clientListItemSchema) });
 export type ClientListResponse = z.infer<typeof clientListResponseSchema>;
 
+export const episodeStatusSchema = z.enum(["open", "on_hold", "closed"]);
+
+export const clientEpisodeSchema = z.object({
+  id: z.guid(),
+  status: episodeStatusSchema,
+  startDate: z.string(),
+  endDate: z.string().nullable(),
+  clinicianName: z.string().nullable(),
+  /** Whether the caller is assigned to this episode and can open its records. */
+  canOpen: z.boolean(),
+});
+export type ClientEpisode = z.infer<typeof clientEpisodeSchema>;
+
+export const clientDetailResponseSchema = z.object({
+  client: z.object({
+    id: z.guid(),
+    code: z.string(),
+    name: z.string(),
+    status: clientStatusSchema,
+    clinicianName: z.string().nullable(),
+  }),
+  episodes: z.array(clientEpisodeSchema),
+});
+export type ClientDetailResponse = z.infer<typeof clientDetailResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Assessment library
+// ---------------------------------------------------------------------------
+
+export const assessmentSummarySchema = z.object({
+  id: z.guid(),
+  code: z.string(),
+  name: z.string(),
+  shortName: z.string(),
+  measures: z.string().nullable(),
+  description: z.string().nullable(),
+  version: z.number().int(),
+  itemCount: z.number().int(),
+  minScore: z.number().int(),
+  maxScore: z.number().int(),
+  /** False when the publisher gives no cut-offs: only the total is shown. */
+  hasBands: z.boolean(),
+  /** Part of KashCare's library rather than one the practice added. */
+  builtIn: z.boolean(),
+  sourceCitation: z.string().nullable(),
+  sourceUrl: z.string().nullable(),
+  /** The licence position as the publisher states it. Not legal advice. */
+  licenceNote: z.string().nullable(),
+  /** Whether a lawyer has confirmed the scale may be used in KashCare. */
+  licenceReviewed: z.boolean(),
+});
+export type AssessmentSummary = z.infer<typeof assessmentSummarySchema>;
+
+export const assessmentLibraryResponseSchema = z.object({ assessments: z.array(assessmentSummarySchema) });
+export type AssessmentLibraryResponse = z.infer<typeof assessmentLibraryResponseSchema>;
+
+export const assessmentDetailSchema = assessmentSummarySchema.extend({
+  stem: z.string().nullable(),
+  items: z.array(z.object({ id: z.string(), text: z.string() })),
+  options: z.array(z.object({ value: z.number().int(), label: z.string() })),
+  /** 1-based item numbers scored from the other end of the scale. */
+  reverseItems: z.array(z.number().int()),
+  bands: z.array(z.object({ min: z.number().int(), max: z.number().int(), label: z.string() })),
+  /** Items the clinician is told about when the answer is at or above `atLeast`. */
+  flagItems: z.array(z.object({ item: z.number().int(), atLeast: z.number().int() })),
+});
+export type AssessmentDetail = z.infer<typeof assessmentDetailSchema>;
+
+export const assessmentResultSchema = z.object({
+  id: z.guid(),
+  assessmentId: z.guid(),
+  code: z.string(),
+  name: z.string(),
+  shortName: z.string(),
+  totalScore: z.number().int(),
+  minScore: z.number().int(),
+  maxScore: z.number().int(),
+  /** The publisher's band for the total, as recorded by the database. Null when the scale has none. */
+  severityBand: z.string().nullable(),
+  /** Answers as given, in item order. */
+  answers: z.array(z.number().int()),
+  /** 1-based items answered at or above their flag value. */
+  flaggedItems: z.array(z.number().int()),
+  administeredAt: z.string(),
+  /** Only the clinician who recorded a result can remove it. */
+  administeredById: z.guid().nullable(),
+  administeredByName: z.string().nullable(),
+  episodeId: z.guid(),
+  sessionId: z.guid().nullable(),
+});
+export type AssessmentResult = z.infer<typeof assessmentResultSchema>;
+
+export const clientAssessmentsResponseSchema = z.object({ results: z.array(assessmentResultSchema) });
+export type ClientAssessmentsResponse = z.infer<typeof clientAssessmentsResponseSchema>;
+
+export const recordAssessmentRequestSchema = z.object({
+  episodeId: z.guid(),
+  assessmentId: z.guid(),
+  /** One answer per item, in item order. The database checks each against the scale and scores it. */
+  answers: z.array(z.number().int().min(0).max(10)).min(1).max(200),
+});
+export type RecordAssessmentRequest = z.infer<typeof recordAssessmentRequestSchema>;
+
+export const removeAssessmentRequestSchema = z.object({
+  reason: z.string().trim().min(3).max(500),
+});
+export type RemoveAssessmentRequest = z.infer<typeof removeAssessmentRequestSchema>;
+
 export const healthResponseSchema = z.object({ status: z.literal("ok") });
 export const readinessResponseSchema = z.object({ status: z.enum(["ok", "unavailable"]), database: z.enum(["ok", "unavailable"]) });
 

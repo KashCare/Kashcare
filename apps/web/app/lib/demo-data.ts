@@ -1,5 +1,5 @@
 // Sample data for the demo workspace. Every person here is fictional.
-import type { ScaleId } from "./assessments";
+import { scales, type ScaleId } from "./assessments";
 
 export type Role = "individual" | "clinic" | "institution";
 
@@ -49,7 +49,7 @@ function answersFor(items: number, total: number, overrides: Record<number, numb
 
 // Rosenberg: build raw answers that produce a given *scored* total.
 function rosenbergFor(total: number): number[] {
-  const reverse = new Set([1, 4, 5, 7, 8]);
+  const reverse = new Set((scales.rses.reverseItems ?? []).map((item) => item - 1));
   const scored = answersFor(10, total);
   return scored.map((value, index) => (reverse.has(index) ? 3 - value : value));
 }

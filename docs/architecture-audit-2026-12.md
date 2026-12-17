@@ -307,3 +307,65 @@ The brief's Phase 1 (audit, architecture, database, auth, multi-tenancy) is larg
 - Recovery codes for a lost phone, and a practice-level "require two-step verification" policy.
 - Client detail pages and every write action: these come with each module's port.
 - Verification against the real dev Supabase project.
+
+## 12. Assessment library, part 1: what was built (for review)
+
+Decisions (17 December 2026): split the library into two phases, approve the `standard` assessment type, ship PHQ-9, GAD-7 and Rosenberg first, and show a neutral notice for PHQ-9 item 9.
+
+**Sources checked**
+- **Rosenberg:** items, order, answer labels, values and reversed items (3, 5, 8, 9, 10) were taken from the University of Maryland's own pages, read on 17 December 2026.
+  - UMD's FAQ says: "There are no discrete cut-off points to delineate high and low self-esteem". So Rosenberg is scored as a total only.
+  - UMD's pages state no licence terms.
+- **PHQ-9 and GAD-7:** the publisher's terms (phqscreeners.com/terms) say the content "is free for download and use as stated within the PHQ Screeners site". Commercial use and translations are not addressed.
+- **All three scales:** each record carries its source, citation and licence note. None is marked as legally reviewed. `licence_reviewed_at` is set only once a lawyer confirms, and only by the service role.
+
+**Database** (two additive migrations; not run against any live database)
+- `20261219000100`: adds `standard` to `assessment_type`. It is permanent and was approved. It sits in its own file because Postgres can't use a new enum value in the transaction that adds it.
+- `20261219000200`:
+  - **Library details on each scale version:** short name, what it measures, description, source citation and URL, licence note, licence review date, flagged items, and retirement.
+  - **Definition check:** every definition must be well formed. That covers items, the min and max, exactly one labelled option per value, reversed items, bands and flags.
+  - **Frozen versions:** a version with results can't change its items, scoring, code or version. Library details can still change. A change to scoring needs a new version.
+  - **Retired versions:** they keep their old results but take no new ones.
+  - **Scoring:** the scorer adds reverse-scored items. Its rules and error messages are otherwise unchanged, so the web app is unaffected.
+  - **Rosenberg** is added as a built-in `standard` scale with no bands. PHQ-9 item 9 is its flagged item.
+  - **`list_client_assessments(practice, client, result?)`:** a client's results across their episodes. Only episodes the caller is assigned to are included. Every result returned is logged as a read, and the function lists flagged items.
+
+**API**
+- `GET /v1/practices/:id/assessments`: the library list.
+- `GET /v1/practices/:id/assessments/:assessmentId`: one scale in full.
+- `GET /v1/practices/:id/clients/:clientId`: client detail. It returns only the fields the app shows, and the read is logged.
+- `GET` and `POST /v1/practices/:id/clients/:clientId/assessment-results`: list and record results.
+  - Recording inserts as the signed-in user, so RLS and the triggers apply.
+  - The database scores the result. Any score the caller sends is ignored.
+- `POST …/assessment-results/:resultId/remove`: a soft delete with a reason, by the clinician who recorded the result. The result must belong to the client in the address.
+- **Error codes:** the database's older error messages are mapped to stable codes and readable messages (`answers_incomplete`, `answer_out_of_range`, `episode_closed`, and others). Answers and scores are never logged.
+
+**App**
+- **Assessments library:** each scale shows what it measures, its item count, its score range ("total only" or "with published severity bands") and a "Licence not yet reviewed" badge.
+- **Scale page:** how the scale is scored, the published bands, reverse-scored items, the instructions and items, and the source and licence note. The note is labelled as not legal advice.
+- **Client page:**
+  - the client's episodes;
+  - results by scale, each with a chart of totals over time;
+  - for each result: total, band, date, clinician, and the answers;
+  - a "Remove this result" action, shown only to the clinician who recorded it.
+- **Recording:**
+  - choose a scale and the episode (only open episodes the user is assigned to);
+  - saving is refused until every item is answered, and the missing items are named;
+  - the saved result shows what the database recorded.
+  - It works with the keyboard alone and on phones.
+- **PHQ-9 item 9:** the notice states only what was answered, for example: Item 9 ("…") was answered "Several days". There is no advice and no automatic action.
+- **Score display:** every score appears with "Scores support clinical judgement. They are not a diagnosis."
+
+**Web app demo**
+- The Rosenberg demo no longer shows the "below 15 = low self-esteem" band, which had no source. Its items and reversed items now match UMD.
+
+**Tests**
+- Database: 14 new tests (180 in total).
+- API: 14 new tests (50 in total).
+- App: 16 new unit tests (63 in total) and 6 new browser tests (22 in total).
+- A deliberately broken check fails its test in each case: reverse scoring, the frozen-version rule, and the result-belongs-to-client check.
+
+**Next phase (part 2)**
+- Secure links for clients to complete assessments themselves. These need a security review.
+- PDF reports.
+- Further scales, each only after its licence and scoring source are checked.

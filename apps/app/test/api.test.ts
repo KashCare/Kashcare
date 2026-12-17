@@ -1,8 +1,8 @@
-import { meResponseSchema } from "@kashcare/shared";
+import { assessmentResultSchema, meResponseSchema } from "@kashcare/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { ApiRequestError, createApiClient } from "@/lib/api";
-import { ME } from "./fakes";
+import { ME, RESULTS } from "./fakes";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -44,5 +44,23 @@ describe("API client", () => {
     });
     const api = createApiClient("http://api.test", async () => "a.b.c", fetchImpl as unknown as typeof fetch);
     await expect(api.get("v1/me", meResponseSchema)).rejects.toMatchObject({ status: 0, code: "network_error" });
+  });
+
+  it("posts JSON and validates the response", async () => {
+    const fetchImpl = vi.fn(async () => json(201, RESULTS.results[0]));
+    const api = createApiClient("http://api.test", async () => "a.b.c", fetchImpl as unknown as typeof fetch);
+    const result = await api.post("v1/x", { answers: [1, 2] }, assessmentResultSchema);
+    expect(result).toEqual(RESULTS.results[0]);
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe(JSON.stringify({ answers: [1, 2] }));
+    expect(init.headers).toMatchObject({ Authorization: "Bearer a.b.c", "Content-Type": "application/json" });
+    expect(init.credentials).toBe("omit");
+  });
+
+  it("accepts an empty 204 response when no body is expected", async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 204 }));
+    const api = createApiClient("http://api.test", async () => "a.b.c", fetchImpl as unknown as typeof fetch);
+    await expect(api.post("v1/x/remove", { reason: "Fictional" })).resolves.toBeUndefined();
   });
 });

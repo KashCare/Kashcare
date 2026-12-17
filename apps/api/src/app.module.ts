@@ -2,6 +2,8 @@ import { type DynamicModule, Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 
+import { AssessmentsController } from "./assessments/assessments.controller.js";
+import { ClientAssessmentsController } from "./assessments/client-assessments.controller.js";
 import { AuthGuard } from "./auth/auth.guard.js";
 import type { TokenVerifier } from "./auth/token-verifier.js";
 import { ClientsController } from "./clients/clients.controller.js";
@@ -26,7 +28,7 @@ export class ApiModule {
     return {
       module: ApiModule,
       imports: [ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: deps.rateLimit ?? 300 }])],
-      controllers: [HealthController, MeController, ClientsController],
+      controllers: [HealthController, MeController, ClientsController, AssessmentsController, ClientAssessmentsController],
       providers: [
         { provide: API_CONFIG, useValue: deps.config },
         { provide: DATABASE, useValue: deps.database },

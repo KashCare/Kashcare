@@ -1,4 +1,12 @@
-import type { ClientListResponse, MeResponse } from "@kashcare/shared";
+import { assessmentSummarySchema } from "@kashcare/shared";
+import type {
+  AssessmentDetail,
+  AssessmentLibraryResponse,
+  ClientAssessmentsResponse,
+  ClientDetailResponse,
+  ClientListResponse,
+  MeResponse,
+} from "@kashcare/shared";
 import { vi } from "vitest";
 
 import type { AuthAdapter, AuthSession, MfaFactor, SignInResult } from "@/auth/auth";
@@ -115,18 +123,165 @@ export const CLIENTS: ClientListResponse = {
   ],
 };
 
+// ---------------------------------------------------------------------------
+// Assessments (fictional people; scale content as stored in the database)
+// ---------------------------------------------------------------------------
+export const PHQ9_ID = "00000000-0000-4000-8000-000000000009";
+export const RSES_ID = "00000000-0000-4000-8000-000000000010";
+export const CLIENT_ID = CLIENTS.clients[0].id;
+export const EPISODE_ID = "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d";
+const base = `v1/practices/${CLINIC.practiceId}`;
+export const paths = {
+  library: `${base}/assessments`,
+  phq9: `${base}/assessments/${PHQ9_ID}`,
+  rses: `${base}/assessments/${RSES_ID}`,
+  client: `${base}/clients/${CLIENT_ID}`,
+  results: `${base}/clients/${CLIENT_ID}/assessment-results`,
+};
+
+const summary = {
+  version: 1,
+  builtIn: true,
+  licenceReviewed: false,
+  description: null,
+};
+
+export const PHQ9: AssessmentDetail = {
+  ...summary,
+  id: PHQ9_ID,
+  code: "phq9",
+  name: "Patient Health Questionnaire-9",
+  shortName: "PHQ-9",
+  measures: "Depression symptoms",
+  itemCount: 9,
+  minScore: 0,
+  maxScore: 27,
+  hasBands: true,
+  sourceCitation: "Kroenke K, Spitzer RL, Williams JBW. J Gen Intern Med. 2001;16(9):606-613.",
+  sourceUrl: "https://www.phqscreeners.com/",
+  licenceNote: "Publisher terms. Needs legal review.",
+  stem: "Over the last 2 weeks, how often have you been bothered by any of the following problems?",
+  items: Array.from({ length: 9 }, (_, i) => ({ id: `q${i + 1}`, text: i === 8 ? "Thoughts that you would be better off dead or of hurting yourself in some way" : `PHQ item ${i + 1}` })),
+  options: [
+    { value: 0, label: "Not at all" },
+    { value: 1, label: "Several days" },
+    { value: 2, label: "More than half the days" },
+    { value: 3, label: "Nearly every day" },
+  ],
+  reverseItems: [],
+  bands: [
+    { min: 0, max: 4, label: "Minimal" },
+    { min: 5, max: 9, label: "Mild" },
+    { min: 10, max: 14, label: "Moderate" },
+    { min: 15, max: 19, label: "Moderately severe" },
+    { min: 20, max: 27, label: "Severe" },
+  ],
+  flagItems: [{ item: 9, atLeast: 1 }],
+};
+
+export const RSES: AssessmentDetail = {
+  ...summary,
+  id: RSES_ID,
+  code: "rses",
+  name: "Rosenberg Self-Esteem Scale",
+  shortName: "Rosenberg",
+  measures: "Self-esteem",
+  itemCount: 10,
+  minScore: 0,
+  maxScore: 30,
+  hasBands: false,
+  sourceCitation: "Rosenberg M. Society and the Adolescent Self-Image. 1965.",
+  sourceUrl: "https://socy.umd.edu/about-us/using-rosenberg-self-esteem-scale",
+  licenceNote: "No terms stated. Needs legal review.",
+  stem: "Below is a list of statements dealing with your general feelings about yourself.",
+  items: Array.from({ length: 10 }, (_, i) => ({ id: `q${i + 1}`, text: `Rosenberg item ${i + 1}` })),
+  options: [
+    { value: 3, label: "Strongly agree" },
+    { value: 2, label: "Agree" },
+    { value: 1, label: "Disagree" },
+    { value: 0, label: "Strongly disagree" },
+  ],
+  reverseItems: [3, 5, 8, 9, 10],
+  bands: [],
+  flagItems: [],
+};
+
+const summaryOf = (detail: AssessmentDetail) => assessmentSummarySchema.parse(detail);
+export const LIBRARY: AssessmentLibraryResponse = { assessments: [summaryOf(PHQ9), summaryOf(RSES)] };
+
+export const CLIENT_DETAIL: ClientDetailResponse = {
+  client: { id: CLIENT_ID, code: "KC-0001", name: "Fictional Meera", status: "active", clinicianName: "Dr Fictional Rao" },
+  episodes: [{ id: EPISODE_ID, status: "open", startDate: "2026-11-02", endDate: null, clinicianName: "Dr Fictional Rao", canOpen: true }],
+};
+
+export const RESULTS: ClientAssessmentsResponse = {
+  results: [
+    {
+      id: "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e",
+      assessmentId: PHQ9_ID,
+      code: "phq9",
+      name: PHQ9.name,
+      shortName: "PHQ-9",
+      totalScore: 11,
+      minScore: 0,
+      maxScore: 27,
+      severityBand: "Moderate",
+      answers: [1, 1, 2, 1, 1, 1, 1, 1, 2],
+      flaggedItems: [9],
+      administeredAt: "2026-12-10T05:30:00Z",
+      administeredById: SESSION.userId,
+      administeredByName: "Dr Fictional Rao",
+      episodeId: EPISODE_ID,
+      sessionId: null,
+    },
+    {
+      id: "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+      assessmentId: RSES_ID,
+      code: "rses",
+      name: RSES.name,
+      shortName: "Rosenberg",
+      totalScore: 18,
+      minScore: 0,
+      maxScore: 30,
+      severityBand: null,
+      answers: [2, 2, 1, 2, 1, 2, 2, 1, 1, 1],
+      flaggedItems: [],
+      administeredAt: "2026-12-03T05:30:00Z",
+      administeredById: "9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b",
+      administeredByName: "Dr Fictional Iyer",
+      episodeId: EPISODE_ID,
+      sessionId: null,
+    },
+  ],
+};
+
 type Answer = unknown | ApiRequestError;
 
-/** An API fake that answers by path. Each path takes a list of answers; the last one repeats. */
+/**
+ * An API fake that answers by path (POSTs by "POST <path>"). Each path takes a
+ * list of answers; the last one repeats.
+ */
 export function fakeApi(answers: Record<string, Answer[]> = {}) {
-  const queues: Record<string, Answer[]> = { "v1/me": [ME], clients: [CLIENTS], ...answers };
-  const get = vi.fn(async (...[path]: [path: string, schema: unknown, options?: { query?: Record<string, string | undefined> }]) => {
-    const key = path === "v1/me" ? "v1/me" : path.endsWith("/clients") ? "clients" : path;
+  const queues: Record<string, Answer[]> = {
+    "v1/me": [ME],
+    clients: [CLIENTS],
+    [paths.library]: [LIBRARY],
+    [paths.phq9]: [PHQ9],
+    [paths.rses]: [RSES],
+    [paths.client]: [CLIENT_DETAIL],
+    [paths.results]: [RESULTS],
+    ...answers,
+  };
+  const answer = (key: string) => {
     const queue = queues[key];
     if (!queue) throw new ApiRequestError(404, "not_found", "Not found.");
     const next = queue.length > 1 ? queue.shift() : queue[0];
     if (next instanceof ApiRequestError) throw next;
     return next;
-  });
-  return { get } as unknown as ApiClient & { get: typeof get };
+  };
+  const get = vi.fn(async (...[path]: [path: string, schema: unknown, options?: { query?: Record<string, string | undefined> }]) =>
+    answer(path === "v1/me" ? "v1/me" : path.endsWith("/clients") ? "clients" : path)
+  );
+  const post = vi.fn(async (...[path]: [path: string, body: unknown, schema?: unknown]) => answer(`POST ${path}`));
+  return { get, post } as unknown as ApiClient & { get: typeof get; post: typeof post };
 }

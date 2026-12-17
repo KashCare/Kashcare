@@ -26,6 +26,16 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, lazy: async () => ({ Component: (await import("@/routes/practice-index")).PracticeIndex }) },
               { path: "clients", lazy: async () => ({ Component: (await import("@/routes/clients")).ClientsPage }) },
+              { path: "clients/:clientId", lazy: async () => ({ Component: (await import("@/routes/client")).ClientPage }) },
+              {
+                path: "clients/:clientId/assessments/new",
+                lazy: async () => ({ Component: (await import("@/routes/record-assessment")).RecordAssessmentPage }),
+              },
+              { path: "assessments", lazy: async () => ({ Component: (await import("@/routes/assessments")).AssessmentsPage }) },
+              {
+                path: "assessments/:assessmentId",
+                lazy: async () => ({ Component: (await import("@/routes/assessment-detail")).AssessmentDetailPage }),
+              },
             ],
           },
           { path: "/account", lazy: async () => ({ Component: (await import("@/routes/account")).AccountPage }) },

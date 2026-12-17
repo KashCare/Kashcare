@@ -1,5 +1,5 @@
 import { allows, type Membership } from "@kashcare/shared";
-import { Building2, CircleUserRound, Users, type LucideIcon } from "lucide-react";
+import { Building2, CircleUserRound, ClipboardList, Users, type LucideIcon } from "lucide-react";
 
 import { clientWord } from "@/lib/me";
 
@@ -13,6 +13,9 @@ export function navItems(practice: Membership | null, practiceCount: number): Na
   const items: NavItem[] = [];
   if (practice && allows(practice.roles, "client", "read")) {
     items.push({ to: `/p/${practice.practiceId}/clients`, label: clientWord(practice), Icon: Users });
+  }
+  if (practice && allows(practice.roles, "assessment_definition", "read")) {
+    items.push({ to: `/p/${practice.practiceId}/assessments`, label: "Assessments", Icon: ClipboardList });
   }
   if (practiceCount > 1) items.push({ to: "/", label: "Practices", Icon: Building2, end: true });
   items.push({ to: "/account", label: "Account", Icon: CircleUserRound });

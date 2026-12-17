@@ -22,6 +22,7 @@ const STATUS_BY_SQLSTATE: Record<string, number> = {
   "42501": 403, // insufficient privilege / RLS / raised forbidden
   "22023": 422, // raised business-rule violation (invalid parameter value)
   "23514": 422, // check violation / raised business rule
+  "23503": 422, // foreign key violation (e.g. an episode of another client)
   "23505": 409, // unique violation
   "23P01": 409, // exclusion violation (e.g. slot taken)
   "22P02": 400, // invalid text representation (bad uuid, enum)
@@ -46,7 +47,26 @@ const GENERIC: Record<number, { code: string; message: string }> = {
 const KNOWN: Record<string, string> = {
   mfa_required: "Enter the code from your authenticator app to continue.",
   not_authenticated: "Sign in to continue.",
+  episode_closed: "This episode is closed, so nothing new can be added to it.",
+  assessment_retired: "This version of the assessment has been retired.",
+  answers_incomplete: "Answer every item before saving.",
+  answer_out_of_range: "One of the answers isn't an option on this scale.",
+  assessment_unavailable: "That assessment isn't available in this practice.",
+  clinician_required: "Only an active clinician can record assessment results.",
+  reason_required: "Give a short reason.",
 };
+
+/**
+ * Older database functions raise sentences rather than codes. These are
+ * matched exactly (or by their leading code) and given a stable code.
+ */
+const LEGACY: [RegExp, string][] = [
+  [/^episode_closed: /, "episode_closed"],
+  [/^every item must be answered$/, "answers_incomplete"],
+  [/^answer out of range$/, "answer_out_of_range"],
+  [/^assessment is not available to this practice$/, "assessment_unavailable"],
+  [/^assessments must be administered by an active clinician$/, "clinician_required"],
+];
 
 const generic = (status: number) => GENERIC[status] ?? (status >= 500 ? GENERIC[500] : GENERIC[400]);
 
@@ -78,7 +98,9 @@ export class ApiExceptionFilter implements ExceptionFilter {
       sqlstate = exception.code;
       status = STATUS_BY_SQLSTATE[sqlstate] ?? 500;
       const fallback = generic(status);
-      const raised = CODE.test(exception.message) ? exception.message : null;
+      const raised = CODE.test(exception.message)
+        ? exception.message
+        : (LEGACY.find(([pattern]) => pattern.test(exception.message))?.[1] ?? null);
       code = status < 500 && raised ? raised : fallback.code;
       message = KNOWN[code] ?? fallback.message;
       if (code === "not_found_or_forbidden") status = 404;

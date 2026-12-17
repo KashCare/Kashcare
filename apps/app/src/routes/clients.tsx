@@ -2,7 +2,7 @@ import { allows, clientListResponseSchema, type ClientListItem } from "@kashcare
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
@@ -159,7 +159,12 @@ export function ClientsPage() {
                 {list.map((client) => (
                   <tr key={client.id}>
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-foreground">{client.name}</p>
+                      <Link
+                        to={`/p/${practice.practiceId}/clients/${client.id}`}
+                        className="font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
+                      >
+                        {client.name}
+                      </Link>
                       <p className="text-xs text-muted">{client.code}</p>
                     </td>
                     <td className="px-4 py-3 text-foreground-2">{client.clinicianName ?? "Not assigned"}</td>
@@ -175,10 +180,15 @@ export function ClientsPage() {
           </div>
           <ul className="grid gap-2 md:hidden">
             {list.map((client) => (
-              <li key={client.id} className="rounded-md border border-border bg-surface p-4">
+              <li key={client.id} className="relative rounded-md border border-border bg-surface p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate font-semibold text-foreground">{client.name}</p>
+                    <Link
+                      to={`/p/${practice.practiceId}/clients/${client.id}`}
+                      className="block truncate font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline after:absolute after:inset-0"
+                    >
+                      {client.name}
+                    </Link>
                     <p className="text-xs text-muted">
                       {client.code} · {client.clinicianName ?? "Not assigned"}
                     </p>

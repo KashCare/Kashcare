@@ -103,18 +103,19 @@ export const scales: Record<ScaleId, Scale> = {
     measures: "Self-esteem",
     minutes: 3,
     maxScore: 30,
-    stem: "Below is a list of statements dealing with your general feelings about yourself. Please indicate how strongly you agree or disagree with each statement.",
+    // Items, order and reversed items as the University of Maryland publishes them.
+    stem: "Below is a list of statements dealing with your general feelings about yourself. If you strongly agree, choose Strongly agree. If you agree with the statement, choose Agree. If you disagree, choose Disagree. If you strongly disagree, choose Strongly disagree.",
     items: [
-      "On the whole, I am satisfied with myself.",
-      "At times I think I am no good at all.",
+      "I feel that I'm a person of worth, at least on an equal plane with others.",
       "I feel that I have a number of good qualities.",
+      "All in all, I am inclined to feel that I am a failure.",
       "I am able to do things as well as most other people.",
       "I feel I do not have much to be proud of.",
-      "I certainly feel useless at times.",
-      "I feel that I'm a person of worth, at least on an equal plane with others.",
-      "I wish I could have more respect for myself.",
-      "All in all, I am inclined to feel that I am a failure.",
       "I take a positive attitude toward myself.",
+      "On the whole, I am satisfied with myself.",
+      "I wish I could have more respect for myself.",
+      "I certainly feel useless at times.",
+      "At times I think I am no good at all.",
     ],
     options: [
       { value: 3, label: { en: "Strongly agree", hi: "पूरी तरह सहमत" } },
@@ -122,13 +123,11 @@ export const scales: Record<ScaleId, Scale> = {
       { value: 1, label: { en: "Disagree", hi: "असहमत" } },
       { value: 0, label: { en: "Strongly disagree", hi: "पूरी तरह असहमत" } },
     ],
-    reverseItems: [2, 5, 6, 8, 9],
-    bands: [
-      { min: 0, max: 14, label: "Low self-esteem", tone: "moderate" },
-      { min: 15, max: 30, label: "Normal range", tone: "minimal" },
-    ],
-    interpretationNote: "Higher scores mean higher self-esteem. Scores below 15 suggest low self-esteem.",
-    licence: "Free to use for research and clinical purposes; no permission required.",
+    reverseItems: [3, 5, 8, 9, 10],
+    // The publisher states there are no cut-off points, so there is one band covering every total.
+    bands: [{ min: 0, max: 30, label: "Total only (no published cut-offs)", tone: "minimal" }],
+    interpretationNote: "Higher totals mean higher self-esteem. The publisher states there are no cut-off points, so no band is given.",
+    licence: "The University of Maryland publishes the scale but states no licence terms. Needs legal review.",
   },
 };
 

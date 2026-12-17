@@ -28,6 +28,41 @@ const CLIENTS = [
   { id: "4f5e6d7c-8b9a-4d0e-9f2a-3b4c5d6e7f80", code: "KC-0002", name: "Fictional Kabir", status: "active", clinicianId: null, clinicianName: null, nextSessionAt: null, lastSessionAt: null, therapyConsent: "pending" },
 ];
 
+// Assessment scales as the API returns them. Item wording here is placeholder
+// text: the real wording lives in the database migrations.
+const PHQ9_ID = "00000000-0000-4000-8000-000000000009";
+const RSES_ID = "00000000-0000-4000-8000-000000000010";
+const EPISODE_ID = "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d";
+const frequency = ["Not at all", "Several days", "More than half the days", "Nearly every day"].map((label, value) => ({ value, label }));
+const SCALES = [
+  {
+    id: PHQ9_ID, code: "phq9", name: "Patient Health Questionnaire-9", shortName: "PHQ-9", measures: "Depression symptoms",
+    description: null, version: 1, itemCount: 9, minScore: 0, maxScore: 27, hasBands: true, builtIn: true,
+    sourceCitation: "Kroenke K, Spitzer RL, Williams JBW. 2001.", sourceUrl: "https://www.phqscreeners.com/",
+    licenceNote: "Needs legal review.", licenceReviewed: false,
+    stem: "Over the last 2 weeks, how often have you been bothered by any of the following problems?",
+    items: Array.from({ length: 9 }, (_, i) => ({ id: `q${i + 1}`, text: `Placeholder PHQ-9 item ${i + 1}` })),
+    options: frequency, reverseItems: [],
+    bands: [
+      { min: 0, max: 4, label: "Minimal" }, { min: 5, max: 9, label: "Mild" }, { min: 10, max: 14, label: "Moderate" },
+      { min: 15, max: 19, label: "Moderately severe" }, { min: 20, max: 27, label: "Severe" },
+    ],
+    flagItems: [{ item: 9, atLeast: 1 }],
+  },
+  {
+    id: RSES_ID, code: "rses", name: "Rosenberg Self-Esteem Scale", shortName: "Rosenberg", measures: "Self-esteem",
+    description: null, version: 1, itemCount: 10, minScore: 0, maxScore: 30, hasBands: false, builtIn: true,
+    sourceCitation: "Rosenberg M. 1965.", sourceUrl: "https://socy.umd.edu/about-us/using-rosenberg-self-esteem-scale",
+    licenceNote: "Needs legal review.", licenceReviewed: false,
+    stem: "Below is a list of statements dealing with your general feelings about yourself.",
+    items: Array.from({ length: 10 }, (_, i) => ({ id: `q${i + 1}`, text: `Placeholder Rosenberg item ${i + 1}` })),
+    options: ["Strongly agree", "Agree", "Disagree", "Strongly disagree"].map((label, i) => ({ value: 3 - i, label })),
+    reverseItems: [3, 5, 8, 9, 10], bands: [], flagItems: [],
+  },
+];
+const DETAIL_ONLY = ["stem", "items", "options", "reverseItems", "bands", "flagItems"];
+const summaryOf = (scale: (typeof SCALES)[number]) => Object.fromEntries(Object.entries(scale).filter(([key]) => !DETAIL_ONLY.includes(key)));
+
 type Factor = { id: string; factor_type: "totp"; status: "verified" | "unverified"; friendly_name: string; created_at: string; updated_at: string };
 type Options = { password?: string; memberships?: object[]; verifiedFactor?: boolean };
 
@@ -42,7 +77,9 @@ export async function mockServices(page: Page, options: Options = {}) {
     ? [{ id: "factor-1", factor_type: "totp", status: "verified", friendly_name: "Authenticator app", created_at: "2026-12-01T05:00:00Z", updated_at: "2026-12-01T05:00:00Z" }]
     : [];
   let aal: "aal1" | "aal2" = "aal1";
-  const seen = { apiAuthHeaders: [] as string[], external: [] as string[], clientQueries: [] as string[] };
+  const seen = { apiAuthHeaders: [] as string[], external: [] as string[], clientQueries: [] as string[], posts: [] as { path: string; body: unknown }[] };
+  // Results recorded in this browser session. The real API scores in the database; this mock mirrors those rules.
+  const results: object[] = [];
 
   const user = (email = "asha.fictional@example.test") => ({
     id: USER_ID,
@@ -149,6 +186,46 @@ export async function mockServices(page: Page, options: Options = {}) {
       const q = (url.searchParams.get("search") ?? "").toLowerCase();
       return route.fulfill({ status: 200, headers: cors, json: { clients: CLIENTS.filter((c) => c.name.toLowerCase().includes(q)) } });
     }
+    const ok = (json: unknown, status = 200) => route.fulfill({ status, headers: cors, json });
+    const practice = /^\/v1\/practices\/[^/]+/.exec(url.pathname)?.[0];
+    const rest = practice ? url.pathname.slice(practice.length) : "";
+    if (rest === "/assessments") return ok({ assessments: SCALES.map(summaryOf) });
+    const scale = SCALES.find((s) => rest === `/assessments/${s.id}`);
+    if (scale) return ok(scale);
+    const clientMatch = /^\/clients\/([^/]+)(\/assessment-results)?(?:\/([^/]+)\/remove)?$/.exec(rest);
+    const client = clientMatch && CLIENTS.find((c) => c.id === clientMatch[1]);
+    if (client && !clientMatch[2]) {
+      return ok({
+        client: { id: client.id, code: client.code, name: client.name, status: client.status, clinicianName: client.clinicianName },
+        episodes: [{ id: EPISODE_ID, status: "open", startDate: "2026-11-02", endDate: null, clinicianName: "Dr Fictional Rao", canOpen: true }],
+      });
+    }
+    if (client && clientMatch[2] && clientMatch[3] && request.method() === "POST") {
+      seen.posts.push({ path: rest, body: request.postDataJSON() });
+      const index = results.findIndex((r) => (r as { id: string }).id === clientMatch[3]);
+      if (index < 0) return ok({ error: { code: "result_not_found", message: "That result wasn't found." } }, 404);
+      results.splice(index, 1);
+      return route.fulfill({ status: 204, headers: cors });
+    }
+    if (client && clientMatch[2] && request.method() === "POST") {
+      const body = request.postDataJSON() as { episodeId: string; assessmentId: string; answers: number[] };
+      seen.posts.push({ path: rest, body });
+      const used = SCALES.find((s) => s.id === body.assessmentId)!;
+      const total = body.answers.reduce((sum, value, i) => sum + ((used.reverseItems as number[]).includes(i + 1) ? 3 - value : value), 0);
+      const result = {
+        id: `9f0a1b2c-3d4e-4f5a-8b6c-${String(results.length + 1).padStart(12, "0")}`,
+        assessmentId: used.id, code: used.code, name: used.name, shortName: used.shortName,
+        totalScore: total, minScore: used.minScore, maxScore: used.maxScore,
+        severityBand: used.bands.find((b) => total >= b.min && total <= b.max)?.label ?? null,
+        answers: body.answers,
+        flaggedItems: used.flagItems.filter((f) => body.answers[f.item - 1] >= f.atLeast).map((f) => f.item),
+        administeredAt: new Date().toISOString(), administeredById: USER_ID, administeredByName: "Dr Fictional Rao",
+        episodeId: body.episodeId, sessionId: null,
+      };
+      results.unshift(result);
+      return ok(result, 201);
+    }
+    if (client && clientMatch[2]) return ok({ results });
     return route.fulfill({ status: 404, headers: cors, json: { error: { code: "not_found", message: "Not found." } } });
   });
 

@@ -1,0 +1,97 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { CLINIC, mockServices } from "./mocks";
+
+const CLIENT = "3e4d5c6b-7a8f-4c9d-8e1f-2a3b4c5d6e7f";
+
+const signIn = async (page: Page) => {
+  await page.getByLabel("Email").fill("asha.fictional@example.test");
+  await page.getByLabel("Password").fill("a-fictional-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+};
+
+const watchConsole = (page: Page) => {
+  const errors: string[] = [];
+  page.on("console", (message) => (message.type() === "error" || message.type() === "warning") && errors.push(message.text()));
+  return errors;
+};
+
+test("browses the library and reads a scale's scoring and source", async ({ page }) => {
+  const seen = await mockServices(page, { memberships: [CLINIC] });
+  const errors = watchConsole(page);
+  await page.goto(`/p/${CLINIC.practiceId}/assessments`);
+  await signIn(page);
+
+  await expect(page.getByRole("heading", { name: "Assessments", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: /Rosenberg/ }).click();
+  await expect(page.getByRole("heading", { name: "Rosenberg Self-Esteem Scale" })).toBeVisible();
+  await expect(page.getByText(/gives no cut-off scores, so KashCare shows the total only/)).toBeVisible();
+  await expect(page.getByText("Licence not yet reviewed")).toBeVisible();
+  await expect(page).toHaveTitle("Rosenberg · Assessments | KashCare");
+  expect(seen.external).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("records a PHQ-9 with the keyboard only, sees the flagged item, then removes it", async ({ page }) => {
+  const seen = await mockServices(page, { memberships: [CLINIC] });
+  const errors = watchConsole(page);
+  await page.goto(`/p/${CLINIC.practiceId}/clients`);
+  await signIn(page);
+
+  await page.getByRole("link", { name: "Fictional Meera" }).first().click();
+  await expect(page.getByRole("heading", { name: "Fictional Meera" })).toBeVisible();
+  await expect(page.getByText("No results yet.")).toBeVisible();
+  await page.getByRole("link", { name: "Record an assessment" }).click();
+  await page.getByRole("button", { name: /PHQ-9/ }).click();
+  await expect(page.getByText(/Over the last 2 weeks/)).toBeVisible();
+
+  // Saving early names the missing items and sends nothing.
+  await page.getByRole("button", { name: "Save result" }).click();
+  await expect(page.getByText(/Items 1, 2, 3, 4, 5, 6, 7, 8, 9 are not answered yet/)).toBeVisible();
+  expect(seen.posts).toEqual([]);
+
+  // Keyboard: focus lands on item 1; arrow keys choose within a group, Tab moves on.
+  for (let item = 1; item <= 9; item += 1) {
+    const group = page.getByRole("group", { name: new RegExp(`^Item ${item}:`) });
+    await group.getByRole("radio", { name: "Not at all" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(group.getByRole("radio", { name: "Several days" })).toBeChecked();
+  }
+  await page.getByRole("button", { name: "Save result" }).focus();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByRole("heading", { name: "Result saved" })).toBeVisible();
+  await expect(page.getByText("9 of 27")).toBeVisible();
+  await expect(page.getByText("Mild", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Item 9 .* was answered “Several days”\./)).toBeVisible();
+  expect(seen.posts[0].body).toEqual({ episodeId: expect.any(String), assessmentId: "00000000-0000-4000-8000-000000000009", answers: [1, 1, 1, 1, 1, 1, 1, 1, 1] });
+
+  await page.getByRole("link", { name: "Back to the record" }).click();
+  await expect(page.getByText("9 of 27")).toBeVisible();
+  await expect(page.getByRole("group", { name: /PHQ-9 totals over time/ })).toBeVisible();
+
+  await page.getByText("Answers", { exact: true }).click();
+  await page.getByRole("button", { name: "Remove this result" }).click();
+  await page.getByLabel("Reason").fill("Entered for the wrong client (fictional)");
+  await page.getByRole("button", { name: "Remove result" }).click();
+  await expect(page.getByText("No results yet.")).toBeVisible();
+  expect(seen.posts.at(-1)?.body).toEqual({ reason: "Entered for the wrong client (fictional)" });
+  expect(errors).toEqual([]);
+});
+
+test("records a result on a phone-sized screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockServices(page, { memberships: [CLINIC] });
+  await page.goto(`/p/${CLINIC.practiceId}/clients/${CLIENT}/assessments/new`);
+  await signIn(page);
+  await page.getByRole("button", { name: /Rosenberg/ }).click();
+  await expect(page.getByText(/Below is a list of statements/)).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Agree", exact: true })).toHaveCount(10);
+  for (const radio of await page.getByRole("radio", { name: "Agree", exact: true }).all()) await radio.check();
+  await page.getByRole("button", { name: "Save result" }).click();
+  await expect(page.getByText("15 of 30")).toBeVisible();
+  await expect(page.getByText(/the publisher gives no cut-off scores for this scale/)).toBeVisible();
+  // Nothing wider than the screen.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

@@ -7,7 +7,7 @@ describe("migrations", () => {
     const { rows } = await db.query<{ n: number }>(
       "select count(*)::int as n from kashcare.assessments where tenant_id is null"
     );
-    expect(rows[0].n).toBe(2);
+    expect(rows[0].n).toBe(3);
   });
 
   it("enables and forces RLS on every table", async () => {
