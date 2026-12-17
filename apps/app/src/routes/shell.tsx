@@ -37,12 +37,12 @@ function AppShell({ email }: { email: string | null }) {
   const onIdle = useCallback(() => void signOut("idle"), [signOut]);
 
   return (
-    <div className="min-h-dvh bg-background lg:grid lg:grid-cols-[var(--kc-sidebar-wide)_1fr]">
+    <div className="min-h-dvh bg-background lg:grid lg:grid-cols-[var(--kc-sidebar-wide)_1fr] print:block print:bg-white">
       <a href="#main" className="sr-only z-50 rounded-sm bg-primary px-4 py-2 text-on-primary focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to content
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r border-border bg-surface p-5 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r border-border bg-surface p-5 lg:flex print:hidden">
         <BrandMark />
         <PracticeSwitcher memberships={memberships} current={current} />
         <nav aria-label="Main">
@@ -65,14 +65,14 @@ function AppShell({ email }: { email: string | null }) {
       </aside>
 
       <div className="flex min-h-dvh min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-[60px] items-center justify-between gap-3 border-b border-border bg-surface px-4 lg:hidden">
+        <header className="sticky top-0 z-30 flex h-[60px] items-center justify-between gap-3 border-b border-border bg-surface px-4 lg:hidden print:hidden">
           <BrandMark compact />
           <PracticeSwitcher memberships={memberships} current={current} compact />
         </header>
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(var(--kc-mobile-nav)+24px)] pt-6 outline-none sm:px-6 lg:px-10 lg:pb-10 lg:pt-8">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(var(--kc-mobile-nav)+24px)] pt-6 outline-none sm:px-6 lg:px-10 lg:pb-10 lg:pt-8 print:max-w-none print:p-0">
           <Outlet />
         </main>
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden">
           <ul className="grid h-[var(--kc-mobile-nav)]" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
             {items.map((item) => (
               <li key={item.to}>

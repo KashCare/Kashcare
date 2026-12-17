@@ -16,6 +16,8 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/sign-in", lazy: async () => ({ Component: (await import("@/routes/sign-in")).SignInPage }) },
       { path: "/verify", lazy: async () => ({ Component: (await import("@/routes/verify")).VerifyPage }) },
+      // Public: a client completing an assessment link. No account, no shell.
+      { path: "/complete", lazy: async () => ({ Component: (await import("@/routes/complete")).CompleteAssessmentPage }) },
       {
         Component: RequireAuth,
         children: [
@@ -31,6 +33,7 @@ export const routes: RouteObject[] = [
                 path: "clients/:clientId/assessments/new",
                 lazy: async () => ({ Component: (await import("@/routes/record-assessment")).RecordAssessmentPage }),
               },
+              { path: "clients/:clientId/report", lazy: async () => ({ Component: (await import("@/routes/report")).ReportPage }) },
               { path: "assessments", lazy: async () => ({ Component: (await import("@/routes/assessments")).AssessmentsPage }) },
               {
                 path: "assessments/:assessmentId",

@@ -1,13 +1,14 @@
 import { allows, type AssessmentDetail, type AssessmentResult, type ClientEpisode } from "@kashcare/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ClipboardList, Info } from "lucide-react";
+import { ArrowLeft, ClipboardList, Info, Printer } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useParams } from "react-router";
 import { z } from "zod";
 
 import { useAuth } from "@/auth/auth";
+import { LinksCard, SendLinkButton, useClientLinks } from "@/components/assessments/links";
 import { ScoreChart } from "@/components/assessments/score-chart";
 import { LoadError } from "@/components/load-error";
 import { Alert } from "@/components/ui/alert";
@@ -70,7 +71,7 @@ export function ClientPage() {
   }
 
   const { client: person, episodes } = client.data;
-  const recordable = episodes.some((episode) => episode.canOpen && episode.status !== "closed");
+  const openEpisodes = episodes.filter((episode) => episode.canOpen && episode.status !== "closed");
 
   return (
     <div className="grid gap-5">
@@ -109,7 +110,7 @@ export function ClientPage() {
       </Card>
 
       {canReadResults ? (
-        <ResultsSection clientId={person.id} canRecord={canRecord && recordable} />
+        <ResultsSection clientId={person.id} clientName={person.name} episodes={canRecord ? openEpisodes : []} />
       ) : (
         <Card>
           <h2 className="text-lg font-semibold text-foreground">Assessments</h2>
@@ -120,9 +121,11 @@ export function ClientPage() {
   );
 }
 
-function ResultsSection({ clientId, canRecord }: { clientId: string; canRecord: boolean }) {
+function ResultsSection({ clientId, clientName, episodes }: { clientId: string; clientName: string; episodes: ClientEpisode[] }) {
   const practice = usePractice();
+  const canRecord = episodes.length > 0;
   const results = useClientResults(practice.practiceId, clientId, true);
+  const links = useClientLinks(practice.practiceId, clientId);
   const list = results.data?.results ?? [];
   const scales = useAssessmentsById(practice.practiceId, [...new Set(list.map((r) => r.assessmentId))]);
   const groups = groupByScale(list);
@@ -133,14 +136,26 @@ function ResultsSection({ clientId, canRecord }: { clientId: string; canRecord: 
         <h2 id="results-heading" className="text-lg font-semibold text-foreground">
           Assessments
         </h2>
-        {canRecord && (
-          <Button asChild size="sm">
-            <Link to={`/p/${practice.practiceId}/clients/${clientId}/assessments/new`}>
-              <ClipboardList aria-hidden="true" /> Record an assessment
-            </Link>
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {list.length > 0 && (
+            <Button asChild variant="ghost" size="sm">
+              <Link to={`/p/${practice.practiceId}/clients/${clientId}/report`}>
+                <Printer aria-hidden="true" /> Print report
+              </Link>
+            </Button>
+          )}
+          {canRecord && <SendLinkButton clientId={clientId} clientName={clientName} episodes={episodes} />}
+          {canRecord && (
+            <Button asChild size="sm">
+              <Link to={`/p/${practice.practiceId}/clients/${clientId}/assessments/new`}>
+                <ClipboardList aria-hidden="true" /> Record an assessment
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
+
+      <LinksCard clientId={clientId} links={links.data?.links ?? []} />
 
       {results.isPending ? (
         <div className="h-40 animate-pulse rounded-lg bg-surface-3" aria-busy="true" aria-label="Loading assessment results" />
@@ -150,7 +165,7 @@ function ResultsSection({ clientId, canRecord }: { clientId: string; canRecord: 
         <Card>
           <p className="text-[15px] text-foreground-2">
             No results yet.{" "}
-            {canRecord ? "Record one with the button above." : "Results are recorded on an open episode you're assigned to."}
+            {canRecord ? "Record one in session, or send the client a link." : "Results are recorded on an open episode you're assigned to."}
           </p>
         </Card>
       ) : (
@@ -189,9 +204,15 @@ function ResultTable({ results, scale, clientId }: { results: AssessmentResult[]
                   {result.totalScore} of {result.maxScore}
                 </span>
                 <span className="text-foreground-2"> · {result.severityBand ?? "Total only"}</span>
+                {result.viaLink && (
+                  <Badge tone="primary" className="ml-2 align-middle">
+                    Completed by the client
+                  </Badge>
+                )}
               </p>
               <p className="text-sm text-foreground-2">
-                {formatDateTime(result.administeredAt)} · {result.administeredByName ?? "Unknown clinician"}
+                {formatDateTime(result.administeredAt)} · {result.viaLink ? "link sent by " : ""}
+                {result.administeredByName ?? "Unknown clinician"}
               </p>
             </div>
             {flags.map((flag) => (

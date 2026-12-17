@@ -8,6 +8,9 @@
  * to the web app. There is no code path that queries practice data as
  * anyone else.
  *
+ * Public requests (a client opening an assessment link) run as `anon`,
+ * which can call only the `kashcare_links` functions.
+ *
  * The connection role itself should have no table privileges (see the
  * `kashcare_api` role migration), so a query that somehow skipped the role
  * switch would fail rather than read data.
@@ -57,13 +60,22 @@ export class Database {
   constructor(private readonly connector: Connector) {}
 
   /** Run `work` in one transaction as `identity`, under row-level security. */
-  async asUser<T>(identity: Identity, work: (sql: SqlClient) => Promise<T>): Promise<T> {
+  asUser<T>(identity: Identity, work: (sql: SqlClient) => Promise<T>): Promise<T> {
+    return this.inTransaction("authenticated", claimsFor(identity), work);
+  }
+
+  /** Run `work` in one transaction as `anon`: for public requests with no signed-in user. */
+  asAnon<T>(work: (sql: SqlClient) => Promise<T>): Promise<T> {
+    return this.inTransaction("anon", { role: "anon" }, work);
+  }
+
+  private async inTransaction<T>(role: "authenticated" | "anon", claims: object, work: (sql: SqlClient) => Promise<T>): Promise<T> {
     const connection = await this.connector.connect();
     const sql: SqlClient = { query: (text, params) => connection.query(text, params) };
     try {
       await connection.query("begin");
-      await connection.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claimsFor(identity))]);
-      await connection.query("set local role authenticated");
+      await connection.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
+      await connection.query(`set local role ${role}`);
       await connection.query(`set local statement_timeout = '${STATEMENT_TIMEOUT}'`);
       const result = await work(sql);
       await connection.query("commit");

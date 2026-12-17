@@ -19,11 +19,15 @@ Phase 1 is being built in steps, each reviewed before the next:
   - a read-only client list (students in campus practices) with search and status filters;
   - signing out after 15 minutes without activity, after a warning;
   - pages load on demand.
-- **Assessment library, part 1 (in review):**
+- **Assessment library, part 1:**
   - PHQ-9, GAD-7 and the Rosenberg Self-Esteem Scale, each with its source and licence position (not yet legally reviewed);
   - scored in the database exactly as published; Rosenberg is a total only, because its publisher gives no cut-offs;
   - clinicians record results in session from a client's page and see each client's results over time;
   - a result entered in error is removed with a reason; results can't be edited.
+- **Assessment library, part 2 (in review):**
+  - clinicians send a one-use link that lasts 7 days, and the client answers on their own device without an account;
+  - the client sees a privacy notice and helplines (Tele MANAS 14416, 112), never a score;
+  - a print-ready assessment report that the browser saves as PDF; each one opened is logged.
 
 The web app's screens that aren't yet connected to the database (sessions, assessments, reports, finances, insights) still run on browser-only demo data.
 

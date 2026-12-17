@@ -95,3 +95,53 @@ test("records a result on a phone-sized screen", async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("sends a link, the client completes it without signing in, and the report prints", async ({ page }) => {
+  const seen = await mockServices(page, { memberships: [CLINIC] });
+  const errors = watchConsole(page);
+  await page.goto(`/p/${CLINIC.practiceId}/clients/${CLIENT}`);
+  await signIn(page);
+
+  await page.getByRole("button", { name: "Send a link" }).click();
+  await page.getByLabel("Scale").selectOption({ label: "Rosenberg · Rosenberg Self-Esteem Scale" });
+  await page.getByRole("button", { name: "Make link" }).click();
+  const address = await page.getByLabel("Link", { exact: true }).inputValue();
+  expect(address).toMatch(/^http:\/\/localhost:\d+\/complete#[0-9a-f]{64}$/);
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("Waiting")).toBeVisible();
+
+  // The client's side: the secret leaves the address bar, and no session token is sent.
+  await page.goto(address);
+  await expect(page.getByRole("heading", { name: "Rosenberg Self-Esteem Scale" })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+  await expect(page.getByText(/No one is watching as you answer/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /14416/ })).toBeVisible();
+  for (const radio of await page.getByRole("radio", { name: "Agree", exact: true }).all()) await radio.check();
+  await page.getByRole("button", { name: "Send my answers" }).click();
+  await expect(page.getByRole("heading", { name: "Thank you" })).toBeVisible();
+  await expect(page.getByText(/of 30/)).toHaveCount(0);
+  expect(seen.publicAuthHeaders).toEqual(["", ""]);
+
+  // Used once: opening it again (as a fresh page) is refused. The browser logs that 404 itself.
+  expect(errors).toEqual([]);
+  await page.goto("about:blank");
+  await page.goto(address);
+  await expect(page.getByRole("heading", { name: "This link can't be used" })).toBeVisible();
+  expect(errors.splice(0)).toEqual([expect.stringContaining("status of 404")]);
+
+  // Back on the record, the result is there and marked as the client's own.
+  await page.goto(`/p/${CLINIC.practiceId}/clients/${CLIENT}`);
+  await expect(page.getByText("15 of 30")).toBeVisible();
+  await expect(page.getByText("Completed by the client")).toBeVisible();
+  await expect(page.getByText("Completed", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Print report" }).click();
+  await expect(page.getByRole("heading", { name: "Assessment report" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Completed by the client (link)" })).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeHidden();
+  await expect(page.getByRole("navigation").first()).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Assessment report" })).toBeVisible();
+  expect(seen.external).toEqual([]);
+  expect(errors).toEqual([]);
+});

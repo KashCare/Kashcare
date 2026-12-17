@@ -77,9 +77,26 @@ export async function mockServices(page: Page, options: Options = {}) {
     ? [{ id: "factor-1", factor_type: "totp", status: "verified", friendly_name: "Authenticator app", created_at: "2026-12-01T05:00:00Z", updated_at: "2026-12-01T05:00:00Z" }]
     : [];
   let aal: "aal1" | "aal2" = "aal1";
-  const seen = { apiAuthHeaders: [] as string[], external: [] as string[], clientQueries: [] as string[], posts: [] as { path: string; body: unknown }[] };
+  const seen = { publicAuthHeaders: [] as string[], apiAuthHeaders: [] as string[], external: [] as string[], clientQueries: [] as string[], posts: [] as { path: string; body: unknown }[] };
   // Results recorded in this browser session. The real API scores in the database; this mock mirrors those rules.
   const results: object[] = [];
+  // Links made in this browser session, with their secret (the real API keeps only a hash).
+  type Link = { id: string; token: string; assessmentId: string; shortName: string; episodeId: string; status: string; createdAt: string; expiresAt: string; completedAt: string | null; createdByName: string; resultId: string | null };
+  const links: Link[] = [];
+  const score = (body: { episodeId: string; assessmentId: string; answers: number[] }, viaLink: boolean) => {
+    const used = SCALES.find((s) => s.id === body.assessmentId)!;
+    const total = body.answers.reduce((sum, value, i) => sum + ((used.reverseItems as number[]).includes(i + 1) ? 3 - value : value), 0);
+    return {
+      id: `9f0a1b2c-3d4e-4f5a-8b6c-${String(results.length + 1).padStart(12, "0")}`,
+      assessmentId: used.id, code: used.code, name: used.name, shortName: used.shortName,
+      totalScore: total, minScore: used.minScore, maxScore: used.maxScore,
+      severityBand: used.bands.find((b) => total >= b.min && total <= b.max)?.label ?? null,
+      answers: body.answers,
+      flaggedItems: used.flagItems.filter((f) => body.answers[f.item - 1] >= f.atLeast).map((f) => f.item),
+      administeredAt: new Date().toISOString(), administeredById: USER_ID, administeredByName: "Dr Fictional Rao",
+      episodeId: body.episodeId, sessionId: null, viaLink,
+    };
+  };
 
   const user = (email = "asha.fictional@example.test") => ({
     id: USER_ID,
@@ -172,6 +189,21 @@ export async function mockServices(page: Page, options: Options = {}) {
     };
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const auth = request.headers()["authorization"];
+    const reply = (json: unknown, status = 200) => route.fulfill({ status, headers: cors, json });
+    if (url.pathname.startsWith("/v1/public/assessment-links/")) {
+      seen.publicAuthHeaders.push(auth ?? "");
+      const body = request.postDataJSON() as { token: string; answers?: number[] };
+      const link = links.find((l) => l.token === body.token && l.status === "waiting");
+      if (!link) return reply({ error: { code: "link_unavailable", message: "This link can't be used." } }, 404);
+      const used = SCALES.find((s) => s.id === link.assessmentId)!;
+      if (url.pathname.endsWith("/open")) {
+        return reply({ practiceName: CLINIC.practiceName, shortName: used.shortName, name: used.name, stem: used.stem, items: used.items, options: used.options, expiresAt: link.expiresAt });
+      }
+      const result = score({ episodeId: link.episodeId, assessmentId: link.assessmentId, answers: body.answers ?? [] }, true);
+      results.unshift(result);
+      Object.assign(link, { status: "completed", completedAt: result.administeredAt, resultId: result.id });
+      return route.fulfill({ status: 204, headers: cors });
+    }
     seen.apiAuthHeaders.push(auth ?? "");
     const mfaRequired = tokenAal(auth) !== "aal2" && factors.some((f) => f.status === "verified");
     if (url.pathname === "/v1/me") {
@@ -192,6 +224,35 @@ export async function mockServices(page: Page, options: Options = {}) {
     if (rest === "/assessments") return ok({ assessments: SCALES.map(summaryOf) });
     const scale = SCALES.find((s) => rest === `/assessments/${s.id}`);
     if (scale) return ok(scale);
+    const linksMatch = /^\/clients\/([^/]+)\/(assessment-links|assessment-report)(?:\/([^/]+)\/cancel)?$/.exec(rest);
+    if (linksMatch && CLIENTS.some((c) => c.id === linksMatch[1])) {
+      const client = CLIENTS.find((c) => c.id === linksMatch[1])!;
+      if (linksMatch[2] === "assessment-report") {
+        return ok({
+          practiceName: CLINIC.practiceName, generatedAt: new Date().toISOString(),
+          client: { id: client.id, code: client.code, name: client.name, status: client.status, clinicianName: client.clinicianName },
+          results,
+        });
+      }
+      if (request.method() === "GET") return ok({ links: links.map((link) => Object.fromEntries(Object.entries(link).filter(([key]) => key !== "token"))) });
+      seen.posts.push({ path: rest, body: request.postDataJSON() });
+      if (linksMatch[3]) {
+        const link = links.find((l) => l.id === linksMatch[3]);
+        if (link) link.status = "cancelled";
+        return route.fulfill({ status: 204, headers: cors });
+      }
+      const body = request.postDataJSON() as { episodeId: string; assessmentId: string };
+      const used = SCALES.find((s) => s.id === body.assessmentId)!;
+      const token = Array.from({ length: 64 }, (_, i) => "0123456789abcdef"[(i * 7 + links.length) % 16]).join("");
+      const link: Link = {
+        id: `a1b2c3d4-e5f6-4a7b-8c9d-${String(links.length + 1).padStart(12, "0")}`, token,
+        assessmentId: used.id, shortName: used.shortName, episodeId: body.episodeId, status: "waiting",
+        createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+        completedAt: null, createdByName: "Dr Fictional Rao", resultId: null,
+      };
+      links.unshift(link);
+      return ok({ id: link.id, token, expiresAt: link.expiresAt }, 201);
+    }
     const clientMatch = /^\/clients\/([^/]+)(\/assessment-results)?(?:\/([^/]+)\/remove)?$/.exec(rest);
     const client = clientMatch && CLIENTS.find((c) => c.id === clientMatch[1]);
     if (client && !clientMatch[2]) {
@@ -210,18 +271,7 @@ export async function mockServices(page: Page, options: Options = {}) {
     if (client && clientMatch[2] && request.method() === "POST") {
       const body = request.postDataJSON() as { episodeId: string; assessmentId: string; answers: number[] };
       seen.posts.push({ path: rest, body });
-      const used = SCALES.find((s) => s.id === body.assessmentId)!;
-      const total = body.answers.reduce((sum, value, i) => sum + ((used.reverseItems as number[]).includes(i + 1) ? 3 - value : value), 0);
-      const result = {
-        id: `9f0a1b2c-3d4e-4f5a-8b6c-${String(results.length + 1).padStart(12, "0")}`,
-        assessmentId: used.id, code: used.code, name: used.name, shortName: used.shortName,
-        totalScore: total, minScore: used.minScore, maxScore: used.maxScore,
-        severityBand: used.bands.find((b) => total >= b.min && total <= b.max)?.label ?? null,
-        answers: body.answers,
-        flaggedItems: used.flagItems.filter((f) => body.answers[f.item - 1] >= f.atLeast).map((f) => f.item),
-        administeredAt: new Date().toISOString(), administeredById: USER_ID, administeredByName: "Dr Fictional Rao",
-        episodeId: body.episodeId, sessionId: null,
-      };
+      const result = score(body, false);
       results.unshift(result);
       return ok(result, 201);
     }

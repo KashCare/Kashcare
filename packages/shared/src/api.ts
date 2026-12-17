@@ -148,6 +148,8 @@ export const assessmentResultSchema = z.object({
   administeredByName: z.string().nullable(),
   episodeId: z.guid(),
   sessionId: z.guid().nullable(),
+  /** Completed by the client through a link, rather than in session. */
+  viaLink: z.boolean(),
 });
 export type AssessmentResult = z.infer<typeof assessmentResultSchema>;
 
@@ -166,6 +168,76 @@ export const removeAssessmentRequestSchema = z.object({
   reason: z.string().trim().min(3).max(500),
 });
 export type RemoveAssessmentRequest = z.infer<typeof removeAssessmentRequestSchema>;
+
+// ---------------------------------------------------------------------------
+// Assessment links (clients complete an assessment without an account)
+// ---------------------------------------------------------------------------
+
+/** A link's secret: 64 lowercase hex characters. It travels in the link's #fragment and in request bodies, never in a URL path or query. */
+export const linkTokenSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+export const createAssessmentLinkRequestSchema = z.object({
+  episodeId: z.guid(),
+  assessmentId: z.guid(),
+});
+export type CreateAssessmentLinkRequest = z.infer<typeof createAssessmentLinkRequestSchema>;
+
+export const assessmentLinkCreatedSchema = z.object({
+  id: z.guid(),
+  /** Shown once. KashCare stores only a hash of it. */
+  token: linkTokenSchema,
+  expiresAt: z.string(),
+});
+export type AssessmentLinkCreated = z.infer<typeof assessmentLinkCreatedSchema>;
+
+export const assessmentLinkStatusSchema = z.enum(["waiting", "completed", "expired", "cancelled"]);
+
+export const assessmentLinkSchema = z.object({
+  id: z.guid(),
+  assessmentId: z.guid(),
+  shortName: z.string(),
+  episodeId: z.guid(),
+  status: assessmentLinkStatusSchema,
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  completedAt: z.string().nullable(),
+  createdByName: z.string().nullable(),
+  resultId: z.guid().nullable(),
+});
+export type AssessmentLink = z.infer<typeof assessmentLinkSchema>;
+
+export const clientAssessmentLinksResponseSchema = z.object({ links: z.array(assessmentLinkSchema) });
+export type ClientAssessmentLinksResponse = z.infer<typeof clientAssessmentLinksResponseSchema>;
+
+export const openLinkRequestSchema = z.object({ token: linkTokenSchema });
+export type OpenLinkRequest = z.infer<typeof openLinkRequestSchema>;
+
+/** What a client sees: the practice and the scale. Nothing about the client, and no scoring. */
+export const linkFormSchema = z.object({
+  practiceName: z.string(),
+  shortName: z.string(),
+  name: z.string(),
+  stem: z.string().nullable(),
+  items: z.array(z.object({ id: z.string(), text: z.string() })),
+  options: z.array(z.object({ value: z.number().int(), label: z.string() })),
+  expiresAt: z.string(),
+});
+export type LinkForm = z.infer<typeof linkFormSchema>;
+
+export const submitLinkRequestSchema = z.object({
+  token: linkTokenSchema,
+  answers: z.array(z.number().int().min(0).max(10)).min(1).max(200),
+});
+export type SubmitLinkRequest = z.infer<typeof submitLinkRequestSchema>;
+
+/** A client's results for printing. Opening it is recorded as an export. */
+export const assessmentReportResponseSchema = z.object({
+  practiceName: z.string(),
+  generatedAt: z.string(),
+  client: clientDetailResponseSchema.shape.client,
+  results: z.array(assessmentResultSchema),
+});
+export type AssessmentReportResponse = z.infer<typeof assessmentReportResponseSchema>;
 
 export const healthResponseSchema = z.object({ status: z.literal("ok") });
 export const readinessResponseSchema = z.object({ status: z.enum(["ok", "unavailable"]), database: z.enum(["ok", "unavailable"]) });

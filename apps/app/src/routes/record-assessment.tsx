@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { Link, useParams, useSearchParams } from "react-router";
 import { z } from "zod";
 
+import { AnswerItems, MissingAlertText, answersFieldSchema, missingItems } from "@/components/assessments/answer-items";
 import { LoadError } from "@/components/load-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -175,11 +176,7 @@ function ScaleForm({ scaleId, clientId, clientPath, episodes, onChangeScale }: S
 function answersSchema(count: number) {
   return z.object({
     episodeId: z.string().min(1, "Choose the episode this result belongs to."),
-    answers: z.array(z.string().nullable()).length(count).superRefine((answers, ctx) => {
-      answers.forEach((answer, index) => {
-        if (answer === null || answer === "") ctx.addIssue({ code: "custom", path: [index], message: "Choose an answer." });
-      });
-    }),
+    answers: answersFieldSchema(count),
   });
 }
 
@@ -208,9 +205,7 @@ function AnswerForm({
     shouldFocusError: true,
   });
   const errors = form.formState.errors;
-  const missing = (errors.answers && Array.isArray(errors.answers) ? errors.answers : [])
-    .map((error, index) => (error ? index + 1 : null))
-    .filter((n): n is number => n !== null);
+  const missing = missingItems(errors);
 
   const save = useMutation({
     mutationFn: (values: AnswerValues) =>
@@ -271,48 +266,11 @@ function AnswerForm({
 
       {missing.length > 0 && (
         <Alert tone="danger">
-          Answer every item before saving. {missing.length === 1 ? `Item ${missing[0]} is` : `Items ${missing.join(", ")} are`} not answered yet.
+          <MissingAlertText missing={missing} />
         </Alert>
       )}
 
-      <ol className="grid gap-3">
-        {scale.items.map((item, index) => {
-          const error = Array.isArray(errors.answers) ? errors.answers[index] : undefined;
-          const name = `answers.${index}` as const;
-          return (
-            <li key={item.id}>
-              <fieldset
-                className={`rounded-lg border bg-surface p-4 ${error ? "border-danger-border" : "border-border"}`}
-                aria-describedby={error ? `item-${index}-error` : undefined}
-              >
-                <legend className="sr-only">
-                  Item {index + 1}: {item.text}
-                </legend>
-                <p className="flex gap-2 text-[15px] text-foreground" aria-hidden="true">
-                  <span className="tabular-nums text-muted">{index + 1}.</span>
-                  <span>{item.text}</span>
-                </p>
-                <div className="mt-3 grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
-                  {scale.options.map((option) => (
-                    <label
-                      key={option.value}
-                      className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm border border-border px-3 py-2 text-sm text-foreground-2 has-checked:border-primary has-checked:bg-primary-soft has-checked:font-semibold has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
-                    >
-                      <input type="radio" value={String(option.value)} className="size-4 accent-primary" {...form.register(name)} />
-                      {option.label}
-                    </label>
-                  ))}
-                </div>
-                {error && (
-                  <p id={`item-${index}-error`} className="mt-2 text-sm text-danger">
-                    {error.message}
-                  </p>
-                )}
-              </fieldset>
-            </li>
-          );
-        })}
-      </ol>
+      <AnswerItems items={scale.items} options={scale.options} register={form.register} errors={errors} />
 
       {save.isError && (
         <Alert tone="danger">{save.error instanceof ApiRequestError ? save.error.message : "We couldn't save the result. Try again."}</Alert>

@@ -1,7 +1,8 @@
 /**
  * The role the API connects as (kashcare_api) holds no privileges itself.
- * It can only act by switching to `authenticated` for a request, where RLS
- * applies.
+ * It can only act by switching to `authenticated` for a signed-in request,
+ * where RLS applies, or to `anon` for a public one (assessment links), where
+ * only the kashcare_links functions can be called.
  */
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -38,14 +39,15 @@ describe("kashcare_api connection role", () => {
     ]);
   });
 
-  it("may switch to authenticated, and to nothing more powerful", async () => {
+  it("may switch to authenticated or anon, and to nothing more powerful", async () => {
     const { rows } = await db.query<Record<string, boolean>>(
       `select pg_has_role('kashcare_api', 'authenticated', 'MEMBER') as authenticated,
               pg_has_role('kashcare_api', 'service_role', 'MEMBER') as service_role,
               pg_has_role('kashcare_api', 'anon', 'MEMBER') as anon,
               pg_has_role('kashcare_api', 'authenticated', 'USAGE') as inherits`
     );
-    expect(rows[0]).toEqual({ authenticated: true, service_role: false, anon: false, inherits: false });
+    // anon (less than authenticated) is for public requests: the assessment links clients open.
+    expect(rows[0]).toEqual({ authenticated: true, service_role: false, anon: true, inherits: false });
   });
 
   it("reads nothing without switching role", async () => {

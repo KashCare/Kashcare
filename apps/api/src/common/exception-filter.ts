@@ -54,6 +54,9 @@ const KNOWN: Record<string, string> = {
   assessment_unavailable: "That assessment isn't available in this practice.",
   clinician_required: "Only an active clinician can record assessment results.",
   reason_required: "Give a short reason.",
+  link_unavailable: "This link can't be used. It may have expired, been used already or been cancelled. Ask your clinician for a new one.",
+  link_not_waiting: "This link has already been completed, cancelled or has expired.",
+  link_validity_invalid: "A link can be valid for 1 to 30 days.",
 };
 
 /**

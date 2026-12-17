@@ -63,4 +63,15 @@ describe("API client", () => {
     const api = createApiClient("http://api.test", async () => "a.b.c", fetchImpl as unknown as typeof fetch);
     await expect(api.post("v1/x/remove", { reason: "Fictional" })).resolves.toBeUndefined();
   });
+
+  it("sends public requests without the session's token, even when signed in", async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 204 }));
+    const getToken = vi.fn(async () => "a.b.c");
+    const api = createApiClient("http://api.test", getToken, fetchImpl as unknown as typeof fetch);
+    await expect(api.postPublic("v1/public/x", { token: "t" })).resolves.toBeUndefined();
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(init.headers).not.toHaveProperty("Authorization");
+    expect(init.credentials).toBe("omit");
+    expect(getToken).not.toHaveBeenCalled();
+  });
 });

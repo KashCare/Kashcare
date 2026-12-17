@@ -369,3 +369,76 @@ Decisions (17 December 2026): split the library into two phases, approve the `st
 - Secure links for clients to complete assessments themselves. These need a security review.
 - PDF reports.
 - Further scales, each only after its licence and scoring source are checked.
+
+## 13. Assessment library, part 2: what was built (for review)
+
+Decisions (17 December 2026):
+- the clinician copies the link and shares it themselves;
+- every client sees a notice and helplines, whatever they answer;
+- links last 7 days and work once;
+- reports are print-ready pages that the browser saves as PDF, with nothing generated or stored on a server.
+
+**Sources checked (17 December 2026)**
+- **Tele MANAS:** the official site gives 14416 and 1-800 891 4416, "toll-free, 24x7", in 20 Indian languages.
+- **112:** the official site describes it as India's Emergency Response Support System.
+- Both numbers, with the date they were checked, are recorded beside the helpline component. They should be rechecked before launch.
+
+**Database** (one additive migration, `20261220000100`; not run against any live database)
+- **`kashcare.assessment_links` table:**
+  - It stores a SHA-256 hash of each link's secret, never the secret itself. The secret is 64 hex characters (244 random bits) and is returned once, when the link is made.
+  - RLS is enabled and forced, and the table has no grants and no policies. It is read and changed only through the functions below.
+  - Checks: expiry within 30 days, and completed or cancelled, never both.
+  - A completed or cancelled link can't be changed back.
+  - Every change is audited.
+- **Signed-in functions:**
+  - `create_assessment_link`: the clinician must be assigned to an open episode, and the scale must be current.
+  - `list_client_assessment_links`: the status of each link (waiting, completed, expired or cancelled).
+  - `revoke_assessment_link`: cancels a link that is still waiting.
+  - `log_assessment_report`: records that a report was opened, as an export.
+- **Public functions,** in a separate `kashcare_links` schema that only `anon` and the service role can use:
+  - `open(token)`: returns the practice name and the scale's questions, and nothing about the client.
+  - `submit(token, answers)`: the database scores the answers and records the result under the clinician who sent the link, then marks the link used.
+  - Signed-in users can't call these functions.
+  - Every way a link can fail gives the same `link_unavailable` error: a wrong secret, used, cancelled, expired, a closed episode, a deleted client, a retired scale, or a sender who is no longer an active clinician. A wrong guess therefore reveals nothing.
+  - Invalid answers are refused and the link stays usable.
+- **Role change:** `kashcare_api` may now switch to `anon`, for the public endpoints only. The role test was updated to expect this.
+
+**API**
+- `GET`, `POST …/clients/:clientId/assessment-links` and `POST …/assessment-links/:linkId/cancel`: list, make and cancel links. The link must belong to the client in the address.
+- `GET …/clients/:clientId/assessment-report`: the client's results for printing. Only the client's clinicians can open it, and each opening is logged as an export.
+- `POST /v1/public/assessment-links/open` and `/submit`:
+  - These are public and limited to 30 requests a minute.
+  - They always run as `anon`, even if an Authorization header is sent.
+  - The secret travels only in the request body, never in a URL, and it is never logged.
+- **Results** now show whether the client completed them through a link (`viaLink`).
+
+**App**
+- **Client page:**
+  - "Send a link": choose a scale (and the episode, if there is more than one). The link is shown once, with a Copy button and its expiry.
+  - "Links sent": each link's status, and a cancel action for a link that is still waiting.
+  - Results the client completed are marked "Completed by the client".
+  - "Print report" opens the report.
+- **`/complete` (the client's page):**
+  - No account is needed.
+  - The secret is in the address's `#` fragment, which browsers never send to a server. The page removes it from the address bar and history straight away.
+  - A notice says the answers go only to their clinician and that no one is watching as they answer.
+  - The helplines (Tele MANAS and 112) appear on every screen.
+  - The client never sees a score.
+  - A link that can't be used gets one plain message asking them to request a new one.
+- **Report:** a print layout showing the practice, the client, who prepared it and when, and then for each scale:
+  - a chart and a table of totals and bands;
+  - whether each result was taken in session or by the client;
+  - flagged items, worded as on the client page;
+  - the source.
+  - The "not a diagnosis" note is on every report. When printed, the app's navigation is hidden.
+
+**Tests**
+- Database: 16 new tests (196 in total).
+- API: 11 new tests (61 in total).
+- App: 15 new unit tests (78 in total) and 2 new browser tests (24 in total). One browser test goes from making a link, to the client completing it without signing in, to refusing it a second time, to the printed report.
+- A deliberately broken check fails its test in each case: single use, and removing the secret from the address bar.
+
+**Open points for review**
+- **Security review of the link design.** Points to check: hash-only storage, the single uniform error, the request limit, and the `anon` grant to `kashcare_api`.
+- **Legal review** of the client notice, the helpline wording and the scale licences.
+- Links can't be used until the migrations are applied to the development database, which needs your confirmation.

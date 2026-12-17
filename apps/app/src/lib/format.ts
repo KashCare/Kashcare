@@ -9,3 +9,7 @@ export const formatDate = (value: string | null | undefined) => (value ? dateFmt
 export const formatShortDate = (value: string | null | undefined) => (value ? shortDateFmt.format(new Date(value)) : "—");
 export const formatDateTime = (value: string | null | undefined) =>
   value ? `${shortDateFmt.format(new Date(value))}, ${timeFmt.format(new Date(value))}` : "—";
+
+/** Date with year and time, for documents that are kept (such as printed reports). */
+export const formatFullDateTime = (value: string | null | undefined) =>
+  value ? `${dateFmt.format(new Date(value))}, ${timeFmt.format(new Date(value))}` : "—";

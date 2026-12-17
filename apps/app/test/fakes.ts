@@ -1,6 +1,9 @@
 import { assessmentSummarySchema } from "@kashcare/shared";
 import type {
   AssessmentDetail,
+  AssessmentReportResponse,
+  ClientAssessmentLinksResponse,
+  LinkForm,
   AssessmentLibraryResponse,
   ClientAssessmentsResponse,
   ClientDetailResponse,
@@ -137,6 +140,10 @@ export const paths = {
   rses: `${base}/assessments/${RSES_ID}`,
   client: `${base}/clients/${CLIENT_ID}`,
   results: `${base}/clients/${CLIENT_ID}/assessment-results`,
+  links: `${base}/clients/${CLIENT_ID}/assessment-links`,
+  report: `${base}/clients/${CLIENT_ID}/assessment-report`,
+  open: "v1/public/assessment-links/open",
+  submit: "v1/public/assessment-links/submit",
 };
 
 const summary = {
@@ -233,6 +240,7 @@ export const RESULTS: ClientAssessmentsResponse = {
       administeredByName: "Dr Fictional Rao",
       episodeId: EPISODE_ID,
       sessionId: null,
+      viaLink: false,
     },
     {
       id: "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
@@ -251,14 +259,66 @@ export const RESULTS: ClientAssessmentsResponse = {
       administeredByName: "Dr Fictional Iyer",
       episodeId: EPISODE_ID,
       sessionId: null,
+      viaLink: true,
     },
   ],
+};
+
+export const LINK_ID = "8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a";
+export const LINKS: ClientAssessmentLinksResponse = {
+  links: [
+    {
+      id: LINK_ID,
+      assessmentId: PHQ9_ID,
+      shortName: "PHQ-9",
+      episodeId: EPISODE_ID,
+      status: "waiting",
+      createdAt: "2026-12-16T05:30:00Z",
+      expiresAt: "2026-12-23T05:30:00Z",
+      completedAt: null,
+      createdByName: "Dr Fictional Rao",
+      resultId: null,
+    },
+    {
+      id: "9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2c",
+      assessmentId: RSES_ID,
+      shortName: "Rosenberg",
+      episodeId: EPISODE_ID,
+      status: "completed",
+      createdAt: "2026-12-01T05:30:00Z",
+      expiresAt: "2026-12-08T05:30:00Z",
+      completedAt: "2026-12-03T05:30:00Z",
+      createdByName: "Dr Fictional Iyer",
+      resultId: "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+    },
+  ],
+};
+
+/** A link's secret: 64 hex characters (fictional). */
+export const LINK_TOKEN = "ab".repeat(32);
+
+export const LINK_FORM: LinkForm = {
+  practiceName: CLINIC.practiceName,
+  shortName: RSES.shortName,
+  name: RSES.name,
+  stem: RSES.stem,
+  items: RSES.items,
+  options: RSES.options,
+  expiresAt: "2026-12-23T05:30:00Z",
+};
+
+export const REPORT: AssessmentReportResponse = {
+  practiceName: CLINIC.practiceName,
+  generatedAt: "2026-12-17T06:00:00Z",
+  client: CLIENT_DETAIL.client,
+  results: RESULTS.results,
 };
 
 type Answer = unknown | ApiRequestError;
 
 /**
- * An API fake that answers by path (POSTs by "POST <path>"). Each path takes a
+ * An API fake that answers by path (POSTs by "POST <path>", public POSTs by
+ * "PUBLIC <path>"). Each path takes a
  * list of answers; the last one repeats.
  */
 export function fakeApi(answers: Record<string, Answer[]> = {}) {
@@ -270,6 +330,8 @@ export function fakeApi(answers: Record<string, Answer[]> = {}) {
     [paths.rses]: [RSES],
     [paths.client]: [CLIENT_DETAIL],
     [paths.results]: [RESULTS],
+    [paths.links]: [LINKS],
+    [paths.report]: [REPORT],
     ...answers,
   };
   const answer = (key: string) => {
@@ -283,5 +345,6 @@ export function fakeApi(answers: Record<string, Answer[]> = {}) {
     answer(path === "v1/me" ? "v1/me" : path.endsWith("/clients") ? "clients" : path)
   );
   const post = vi.fn(async (...[path]: [path: string, body: unknown, schema?: unknown]) => answer(`POST ${path}`));
-  return { get, post } as unknown as ApiClient & { get: typeof get; post: typeof post };
+  const postPublic = vi.fn(async (...[path]: [path: string, body: unknown, schema?: unknown]) => answer(`PUBLIC ${path}`));
+  return { get, post, postPublic } as unknown as ApiClient & { get: typeof get; post: typeof post; postPublic: typeof postPublic };
 }
