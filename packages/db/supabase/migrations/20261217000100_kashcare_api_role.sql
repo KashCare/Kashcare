@@ -22,7 +22,19 @@ begin
 end
 $$;
 
-alter role kashcare_api with login noinherit nosuperuser nocreatedb nocreaterole nobypassrls noreplication;
+-- Correct the role only if a setting is wrong. Restating settings that are
+-- already right is refused on hosted Supabase, where the migration user is
+-- not a superuser.
+do $$
+declare
+  r record;
+begin
+  select * into r from pg_roles where rolname = 'kashcare_api';
+  if r.rolsuper or r.rolcreatedb or r.rolcreaterole or r.rolbypassrls or r.rolreplication or r.rolinherit or not r.rolcanlogin then
+    alter role kashcare_api with login noinherit nosuperuser nocreatedb nocreaterole nobypassrls noreplication;
+  end if;
+end
+$$;
 
 grant authenticated to kashcare_api;
 
