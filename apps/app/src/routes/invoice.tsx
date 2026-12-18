@@ -37,6 +37,7 @@ import {
 } from "@/lib/billing";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { usePractice } from "@/lib/me";
+import { SendByMessage } from "@/components/messages/send-by-message";
 import { useApi } from "@/lib/services";
 
 /** One invoice, laid out for printing, with what can be done next. */
@@ -585,6 +586,7 @@ function PaymentLink({ invoice, owed }: { invoice: InvoiceDetail; owed: number }
             <p className="text-sm text-foreground-2">
               It works until {formatDateTime(created.expiresAt)}, or until the invoice is paid. You won&apos;t see this link again; if it&apos;s lost, make a new one.
             </p>
+            <SendByMessage clientId={invoice.clientId} kind="payment_link" token={created.token} />
             <div className="flex justify-end">
               <DialogClose asChild>
                 <Button type="button">Done</Button>

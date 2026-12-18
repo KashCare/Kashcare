@@ -1,5 +1,8 @@
 import { assessmentSummarySchema } from "@kashcare/shared";
 import type {
+  ClientMessagesResponse,
+  ContactPreferences,
+  ReminderSettings,
   BillingSettings,
   InvoiceDetail,
   InvoiceListResponse,
@@ -157,6 +160,9 @@ export const paths = {
   unbilled: `${base}/clients/${CLIENT_ID}/unbilled-sessions`,
   resources: `${base}/resources`,
   shares: `${base}/clients/${CLIENT_ID}/resource-shares`,
+  preferences: `${base}/clients/${CLIENT_ID}/contact-preferences`,
+  messages: `${base}/clients/${CLIENT_ID}/messages`,
+  reminders: `${base}/reminder-settings`,
   open: "v1/public/assessment-links/open",
   submit: "v1/public/assessment-links/submit",
 };
@@ -657,6 +663,46 @@ export const SHARED_FILE: SharedResource = {
   expiresAt: "2027-01-15T05:30:00Z",
 };
 
+// ---------------------------------------------------------------------------
+// Messages (fictional)
+// ---------------------------------------------------------------------------
+export const PREFERENCES: ContactPreferences = {
+  whatsapp: true,
+  email: false,
+  howAgreed: "in_person",
+  recordedAt: "2026-12-10T05:30:00Z",
+  recordedByName: "Fictional Front Desk",
+  phoneHint: "••3210",
+  emailHint: "f•••@example.test",
+};
+export const NO_PREFERENCES: ContactPreferences = {
+  whatsapp: false,
+  email: false,
+  howAgreed: null,
+  recordedAt: null,
+  recordedByName: null,
+  phoneHint: "••3210",
+  emailHint: null,
+};
+export const MESSAGE_ID = "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a";
+export const MESSAGES: ClientMessagesResponse = {
+  messages: [
+    {
+      id: "6c7d8e9f-0a1b-4c2d-8e3f-4a5b6c7d8e9f",
+      channel: "whatsapp",
+      kind: "appointment_reminder",
+      toHint: "••3210",
+      body: "Fictional Valley Clinic: a reminder of your appointment on Fri 19 Dec, 11:00 am. To change it, contact the practice.",
+      status: "sent",
+      error: null,
+      createdAt: "2026-12-18T05:30:00Z",
+      sentAt: "2026-12-18T05:30:02Z",
+      createdByName: null,
+    },
+  ],
+};
+export const REMINDERS: ReminderSettings = { reminders: "off", messaging: "mock" };
+
 type Answer = unknown | ApiRequestError;
 
 /**
@@ -681,6 +727,9 @@ export function fakeApi(answers: Record<string, Answer[]> = {}) {
     [paths.unbilled]: [UNBILLED],
     [paths.resources]: [RESOURCES],
     [paths.shares]: [SHARES],
+    [paths.preferences]: [PREFERENCES],
+    [paths.messages]: [MESSAGES],
+    [paths.reminders]: [REMINDERS],
     ...answers,
   };
   const answer = (key: string) => {

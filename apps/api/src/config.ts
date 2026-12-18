@@ -23,6 +23,14 @@ export type ApiConfig = {
   paymentGateway: "mock" | "off";
   /** Key the mock gateway signs its callbacks with. Random per process when not set. */
   gatewaySecret: string | null;
+  /**
+   * WhatsApp and email messages. "mock" records what would be sent and sends
+   * nothing. It is refused in production, where staff would think a client
+   * had been told.
+   */
+  messaging: "mock" | "off";
+  /** How often this process looks for appointment reminders that are due, in seconds. 0 turns it off. */
+  reminderIntervalSeconds: number;
 };
 
 const flag = z.enum(["true", "false", "1", "0"]).transform((value) => value === "true" || value === "1");
@@ -41,6 +49,8 @@ const envSchema = z.object({
     .optional(),
   PAYMENT_GATEWAY: z.enum(["mock", "off"]).optional(),
   MOCK_GATEWAY_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
+  MESSAGING: z.enum(["mock", "off"]).optional(),
+  REMINDER_INTERVAL_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
 });
 
 export class ConfigError extends Error {
@@ -82,6 +92,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     throw new ConfigError("PAYMENT_GATEWAY: the mock gateway takes no real money, so it can't run in production. Set it to off.");
   }
 
+  const messaging = e.MESSAGING ?? (e.NODE_ENV === "production" ? "off" : "mock");
+  if (messaging === "mock" && e.NODE_ENV === "production") {
+    throw new ConfigError("MESSAGING: the mock sender sends nothing, so it can't run in production. Set it to off.");
+  }
+
   return {
     nodeEnv: e.NODE_ENV,
     port: e.PORT,
@@ -93,5 +108,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     trustProxy,
     paymentGateway,
     gatewaySecret: e.MOCK_GATEWAY_SECRET ?? null,
+    messaging,
+    reminderIntervalSeconds: e.REMINDER_INTERVAL_SECONDS,
   };
 }

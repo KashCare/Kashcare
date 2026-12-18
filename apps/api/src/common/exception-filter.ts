@@ -45,6 +45,16 @@ const GENERIC: Record<number, { code: string; message: string }> = {
 
 /** Messages for database codes that deserve a specific explanation. */
 const KNOWN: Record<string, string> = {
+  reminders_invalid: "Choose when reminders go.",
+  how_agreed_required: "Choose how the client agreed to messages.",
+  contact_preferences_invalid: "Choose yes or no for each way of sending.",
+  phone_missing: "Add the client's phone number first.",
+  email_missing: "Add the client's email address first.",
+  contact_not_allowed: "The client hasn't agreed to messages this way. Record their agreement on their page first.",
+  channel_invalid: "Choose WhatsApp or email.",
+  link_not_found: "That link wasn't found, or it's no longer open.",
+  message_kind_invalid: "That kind of message can't be sent.",
+  too_many_messages: "That's a lot of messages to one client in an hour. Wait a while before sending more.",
   mfa_required: "Enter the code from your authenticator app to continue.",
   not_authenticated: "Sign in to continue.",
   episode_closed: "This episode is closed, so nothing new can be added to it.",

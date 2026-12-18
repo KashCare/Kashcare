@@ -4,6 +4,8 @@ import { log } from "./common/log.js";
 import { loadConfig } from "./config.js";
 import { Database } from "./db/database.js";
 import { pgConnector } from "./db/pg-connector.js";
+import type { Messaging } from "./messaging/sender.js";
+import { MESSAGING } from "./tokens.js";
 
 async function main() {
   const config = loadConfig();
@@ -24,8 +26,14 @@ async function main() {
   const app = await createApp({ config, database, verifier: TokenVerifier.forSupabase(config.supabaseUrl) });
   app.enableShutdownHooks();
   await app.listen(config.port);
-  log.info("api.started", { port: config.port, docs: config.docs });
-  const stop = () => void database.end();
+  log.info("api.started", { port: config.port, docs: config.docs, messaging: config.messaging });
+
+  // Appointment reminders: this process looks for due ones every so often.
+  // Several processes can run it at once; each reminder still goes once.
+  const reminders = app.get<Messaging>(MESSAGING).reminders;
+  reminders?.start(config.reminderIntervalSeconds);
+
+  const stop = () => void (reminders?.stop() ?? Promise.resolve()).finally(() => database.end());
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
 }

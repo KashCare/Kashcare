@@ -102,6 +102,12 @@ export async function mockServices(page: Page, options: Options = {}) {
   const files = new Map<string, Buffer>();
   type Share = { id: string; resourceId: string; clientId: string; token: string; status: "active" | "cancelled"; createdAt: string; expiresAt: string; openCount: number; lastOpenedAt: string | null };
   const shares: Share[] = [];
+  // Messages: what each client agreed to, the messages "sent" (the real API uses a mock sender too), and reminder timing.
+  type Preferences = { whatsapp: boolean; email: boolean; howAgreed: string | null; recordedAt: string | null; recordedByName: string | null };
+  const preferences = new Map<string, Preferences>();
+  const messages: { clientId: string; id: string; channel: string; kind: string; toHint: string; body: string; status: string; error: null; createdAt: string; sentAt: string; createdByName: string }[] = [];
+  let reminders = "off";
+  const withoutOwner = (message: (typeof messages)[number]) => Object.fromEntries(Object.entries(message).filter(([key]) => key !== "clientId"));
   const totalOf = (inv: Invoice) => inv.lines.reduce((sum, l) => sum + (l.waived ? 0 : l.amountPaise), 0);
   const paidOf = (inv: Invoice) =>
     inv.payments.reduce((sum, p) => sum + p.amountPaise - p.refunds.filter((r) => r.status === "succeeded").reduce((n, r) => n + r.amountPaise, 0), 0);
@@ -375,6 +381,45 @@ export async function mockServices(page: Page, options: Options = {}) {
       };
       shares.unshift(share);
       return ok({ id: share.id, token, expiresAt: share.expiresAt }, 201);
+    }
+    if (rest === "/reminder-settings") {
+      if (request.method() === "PUT") {
+        reminders = (request.postDataJSON() as { reminders: string }).reminders;
+        seen.posts.push({ path: rest, body: { reminders } });
+        return route.fulfill({ status: 204, headers: cors });
+      }
+      return ok({ reminders, messaging: "mock" });
+    }
+    const prefMatch = /^\/clients\/([^/]+)\/contact-preferences$/.exec(rest);
+    if (prefMatch) {
+      const hints = { phoneHint: "••3210", emailHint: "f•••@example.test" };
+      if (request.method() === "PUT") {
+        const body = request.postDataJSON() as { whatsapp: boolean; email: boolean; howAgreed: string | null };
+        seen.posts.push({ path: rest, body });
+        preferences.set(prefMatch[1], { ...body, recordedAt: new Date().toISOString(), recordedByName: "Dr Fictional Rao" });
+      }
+      return ok({ ...(preferences.get(prefMatch[1]) ?? { whatsapp: false, email: false, howAgreed: null, recordedAt: null, recordedByName: null }), ...hints });
+    }
+    const messagesMatch = /^\/clients\/([^/]+)\/messages$/.exec(rest);
+    if (messagesMatch) {
+      const clientId = messagesMatch[1];
+      if (request.method() === "POST") {
+        const body = request.postDataJSON() as { kind: string; token: string; channel: "whatsapp" | "email" };
+        seen.posts.push({ path: rest, body });
+        if (!preferences.get(clientId)?.[body.channel]) {
+          return ok({ error: { code: "contact_not_allowed", message: "The client hasn't agreed to messages this way. Record their agreement on their page first." } }, 422);
+        }
+        const at = new Date().toISOString();
+        const message = {
+          clientId, id: `a9b8c7d6-e5f4-4a3b-8c2d-${String(messages.length + 1).padStart(12, "0")}`, channel: body.channel, kind: body.kind,
+          toHint: body.channel === "whatsapp" ? "••3210" : "f•••@example.test",
+          body: "Fictional Valley Clinic has sent you a short questionnaire to fill in: [link] It works once, until 24 Dec 2026.",
+          status: "sent", error: null, createdAt: at, sentAt: at, createdByName: "Dr Fictional Rao",
+        };
+        messages.unshift(message);
+        return ok(withoutOwner(message), 201);
+      }
+      return ok({ messages: messages.filter((m) => m.clientId === clientId).map(withoutOwner) });
     }
     if (rest === "/assessments") return ok({ assessments: SCALES.map(summaryOf) });
     const scale = SCALES.find((s) => rest === `/assessments/${s.id}`);

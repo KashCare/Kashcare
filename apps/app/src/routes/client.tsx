@@ -11,6 +11,7 @@ import { useAuth } from "@/auth/auth";
 import { LinksCard, SendLinkButton, useClientLinks } from "@/components/assessments/links";
 import { InvoicesSection } from "@/components/billing/client-invoices";
 import { SharedResourcesSection } from "@/components/resources/client-shares";
+import { MessagesSection } from "@/components/messages/client-messages";
 import { ScoreChart } from "@/components/assessments/score-chart";
 import { LoadError } from "@/components/load-error";
 import { Alert } from "@/components/ui/alert";
@@ -123,6 +124,8 @@ export function ClientPage() {
       )}
 
       {allows(practice.roles, "resource_share", "read", "team") && <SharedResourcesSection clientId={person.id} clientName={person.name} />}
+
+      {allows(practice.roles, "contact_preferences", "read", "team") && <MessagesSection clientId={person.id} clientName={person.name} />}
     </div>
   );
 }

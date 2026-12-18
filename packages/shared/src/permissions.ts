@@ -48,6 +48,8 @@ export type Resource =
   | "billing"
   | "library_resource"
   | "resource_share"
+  | "contact_preferences"
+  | "client_message"
   | "audit";
 
 export type Action = "read" | "create" | "update" | "delete" | "sign";
@@ -101,6 +103,24 @@ export const PERMISSIONS: Matrix = {
   },
   // Sharing a resource with a client is clinical: only the client's clinicians.
   resource_share: { clinician: { read: "team", create: "team", delete: "team" } },
+  // Whether a client agreed to messages, per channel. Anyone who can see the client.
+  contact_preferences: {
+    owner: { read: "all", update: "all" },
+    clinic_admin: { read: "all", update: "all" },
+    clinician: { read: "team", update: "team" },
+    front_desk: { read: "all", update: "all" },
+    campus_coordinator: { read: "all", update: "all" },
+  },
+  // Messages to a client. Sending a link also needs the right to that link
+  // (billing for payment links, the care team for assessment and resource
+  // links), which the database checks. Clinical links are listed only to the care team.
+  client_message: {
+    owner: { read: "all", create: "all" },
+    clinic_admin: { read: "all", create: "all" },
+    clinician: { read: "team", create: "team" },
+    front_desk: { read: "all", create: "all" },
+    campus_coordinator: R,
+  },
   audit: { owner: R, clinic_admin: R },
 };
 

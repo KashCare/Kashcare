@@ -131,7 +131,7 @@ describe("data request log", () => {
 describe("client export", () => {
   it("front desk gets the administrative record without clinical content", async () => {
     const data = (await one<{ data: Record<string, unknown> }>(w.users.desk, "select kashcare.export_client_data($1, 'Access request DR-0001') as data", [w.ids.clientA])).data;
-    expect(data.format).toBe("kashcare-client-export-v1");
+    expect(data.format).toBe("kashcare-client-export-v2");
     expect((data.client as Record<string, unknown>).first_name).toBe("Asha");
     expect(data.clinical_records_included).toBe(false);
     expect(data).not.toHaveProperty("episodes");
@@ -156,6 +156,65 @@ describe("client export", () => {
     expect(text).toContain("FICTIONAL-EXPORT-CONCERN");
     expect(text).toContain("FICTIONAL-SIGNED-TEXT");
     expect(text).not.toContain("FICTIONAL-DRAFT-TEXT");
+  });
+
+  it("includes what was billed, paid online, reversed and refunded, and when payment links were made", async () => {
+    const c = await newClient("Billed");
+    const { id: invoice } = await one<{ id: string }>(w.users.desk, "select kashcare.create_invoice($1, $2, $3::jsonb) as id", [
+      w.tenants.A, c, JSON.stringify([{ description: "Fictional individual session", amountPaise: 200000 }, { description: "Fictional report", amountPaise: 50000, waived: true }]),
+    ]);
+    await call(w.users.desk, "select kashcare.issue_invoice($1)", [invoice]);
+    const link = await one<{ token: string }>(w.users.desk, "select * from kashcare.create_payment_link($1)", [invoice]);
+    const { id: payment } = await one<{ id: string }>(w.users.desk,
+      "select kashcare.record_payment($1, 200000, 'upi', kashcare_private.ist_today(), 'FICTIONAL-UPI-REF') as id", [invoice]);
+    await call(w.users.desk, "select * from kashcare.refund_payment($1, 30000, 'Fictional shorter session', 'upi')", [payment]);
+
+    const data = (await one<{ data: Record<string, unknown> }>(w.users.desk, "select kashcare.export_client_data($1, 'Access request') as data", [c])).data;
+    const [exported] = data.invoices as Record<string, unknown>[];
+    expect(exported).toMatchObject({
+      status: "partially_paid",
+      total_paise: 200000,
+      lines: [
+        { description: "Fictional individual session", amount_paise: 200000, waived: false },
+        { description: "Fictional report", amount_paise: 50000, waived: true },
+      ],
+      payments: [
+        {
+          amount_paise: 200000, method: "upi", paid_online: false, reference: "FICTIONAL-UPI-REF", reversed_at: null,
+          refunds: [{ amount_paise: 30000, method: "upi", status: "succeeded", reason: "Fictional shorter session" }],
+        },
+      ],
+      // Still open: ₹1,700 is owed after the refund.
+      payment_links: [{ created_at: expect.any(String), expires_at: expect.any(String), cancelled_at: null }],
+    });
+    // A link's secret, or its hash, never appears.
+    expect(JSON.stringify(data)).not.toContain(link.token);
+    expect(JSON.stringify(data)).not.toMatch(/token|hash/);
+  });
+
+  it("gives the care team the assessment links sent and resources shared; front desk gets neither", async () => {
+    const c = await newClient("Shared");
+    const episode = randomUUID();
+    await call(w.users.clin1, "insert into kashcare.episodes (id, tenant_id, client_id, primary_clinician_id) values ($1, $2, $3, $4)", [episode, w.tenants.A, c, w.users.clin1.id]);
+    const sent = await one<{ token: string }>(w.users.clin1, "select * from kashcare.create_assessment_link($1, '00000000-0000-4000-8000-000000000009')", [episode]);
+    const { id: resource } = await one<{ id: string }>(w.users.clin1,
+      "select kashcare.create_resource($1, 'link', 'Fictional grounding video', null, 'open_licence', null, 'https://example.test/fictional-grounding') as id", [w.tenants.A]);
+    const shared = await one<{ token: string }>(w.users.clin1, "select * from kashcare.share_resource($1, $2)", [resource, c]);
+
+    const data = (await one<{ data: Record<string, unknown> }>(w.users.clin1, "select kashcare.export_client_data($1, 'Access request') as data", [c])).data;
+    const [ep] = data.episodes as { assessment_links: Record<string, unknown>[] }[];
+    expect(ep.assessment_links).toEqual([expect.objectContaining({ scale: expect.stringMatching(/Patient Health Questionnaire/), completed_at: null, cancelled_at: null })]);
+    expect(data.shared_resources).toEqual([
+      expect.objectContaining({ title: "Fictional grounding video", kind: "link", link: "https://example.test/fictional-grounding", times_opened: 0, cancelled_at: null }),
+    ]);
+    const text = JSON.stringify(data);
+    expect(text).not.toContain(sent.token);
+    expect(text).not.toContain(shared.token);
+
+    const desk = (await one<{ data: Record<string, unknown> }>(w.users.desk, "select kashcare.export_client_data($1, 'Access request') as data", [c])).data;
+    expect(desk).not.toHaveProperty("shared_resources");
+    expect(desk).not.toHaveProperty("episodes");
+    expect(String(desk.not_included)).toMatch(/assessment links and resources shared/);
   });
 
   it("needs a reason, hides other care teams' clients and is logged as an export", async () => {

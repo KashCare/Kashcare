@@ -47,6 +47,7 @@ export const routes: RouteObject[] = [
                 path: "billing/invoices/:invoiceId/edit",
                 lazy: async () => ({ Component: (await import("@/routes/invoice-editor")).InvoiceEditorPage }),
               },
+              { path: "settings/reminders", lazy: async () => ({ Component: (await import("@/routes/reminder-settings")).ReminderSettingsPage }) },
               { path: "resources", lazy: async () => ({ Component: (await import("@/routes/resources")).ResourcesPage }) },
               { path: "assessments", lazy: async () => ({ Component: (await import("@/routes/assessments")).AssessmentsPage }) },
               {

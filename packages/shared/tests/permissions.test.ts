@@ -87,4 +87,16 @@ describe("invitableRoles", () => {
     }
     expect(can(["clinician"], "resource_share", "create")).toBe("team");
   });
+  it("lets anyone who sees a client record their message preferences; clients and guardians get nothing", () => {
+    for (const role of ["owner", "clinic_admin", "front_desk", "campus_coordinator"] as const) {
+      expect(can([role], "contact_preferences", "update"), role).toBe("all");
+    }
+    expect(can(["clinician"], "contact_preferences", "update")).toBe("team");
+    expect(can(["campus_coordinator"], "client_message", "create")).toBe("none");
+    expect(can(["clinician"], "client_message", "create")).toBe("team");
+    for (const role of ["client", "guardian"] as const) {
+      expect(can([role], "contact_preferences", "read")).toBe("none");
+      expect(can([role], "client_message", "read")).toBe("none");
+    }
+  });
 });

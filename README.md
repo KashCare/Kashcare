@@ -38,10 +38,16 @@ Phase 1 is being built in steps, each reviewed before the next:
   - a payment counts only when the gateway's signed callback confirms it; the mock gateway is refused in production;
   - full or partial refunds with a reason; the amount owed goes back up;
   - reports: collections by day and method, outstanding invoices by age, and a GST summary by month.
-- **Resource library (in review):**
+- **Resource library:**
   - files (PDF, PNG or JPEG, up to 10 MB; 100 MB per practice) and https links, each with the rights the practice holds over it;
   - files are stored in the database, checked by their contents, and only ever downloaded, never shown inline;
   - a client's clinicians share a resource through a link that lasts 7 to 90 days, which the client opens without an account; resources marked for practitioners only can't be shared.
+- **Data export catch-up (in review):** the DPDP export now includes invoice lines, refunds, payment links, and (for the care team) assessment links and shared resources. Link secrets are never exported.
+- **Messages and reminders (in review):**
+  - staff record whether each client agreed to messages by WhatsApp and by email, and how they agreed; nothing is sent without it;
+  - owners and clinic admins choose appointment reminders: off (the default), 24 hours before, or 24 hours and 2 hours before;
+  - assessment, payment and resource links can be sent from the "link ready" box; the stored message never holds the link;
+  - **mock sender only:** messages are recorded but not delivered, and the app says so. The mock sender is refused in production.
 
 The web app's screens that aren't yet connected to the database (sessions, assessments, reports, finances, insights) still run on browser-only demo data.
 

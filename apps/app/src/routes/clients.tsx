@@ -1,11 +1,12 @@
 import { allows, clientListResponseSchema, type ClientListItem } from "@kashcare/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { BellRing, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { LoadError } from "@/components/load-error";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -77,9 +78,18 @@ export function ClientsPage() {
   return (
     <div className="grid gap-5">
       <title>{`${word} · ${practice.practiceName} | KashCare`}</title>
-      <div>
-        <h1 className="text-[26px] font-semibold text-foreground">{word}</h1>
-        <p className="mt-1 text-[15px] text-foreground-2">{practice.practiceName}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] font-semibold text-foreground">{word}</h1>
+          <p className="mt-1 text-[15px] text-foreground-2">{practice.practiceName}</p>
+        </div>
+        {allows(practice.roles, "practice", "update", "all") && (
+          <Button asChild variant="secondary" size="sm">
+            <Link to={`/p/${practice.practiceId}/settings/reminders`}>
+              <BellRing aria-hidden="true" /> Appointment reminders
+            </Link>
+          </Button>
+        )}
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end" role="search">

@@ -25,6 +25,8 @@ const app = await createApp({
     trustProxy: false,
     paymentGateway: "mock",
     gatewaySecret: null,
+    messaging: "off",
+    reminderIntervalSeconds: 0,
   },
   database: new Database(offline),
   verifier: new TokenVerifier(() => Promise.reject(new Error("offline")), "offline"),

@@ -661,6 +661,97 @@ export const sharedResourceSchema = z.object({
 });
 export type SharedResource = z.infer<typeof sharedResourceSchema>;
 
+// ---------------------------------------------------------------------------
+// Messages and reminders
+// ---------------------------------------------------------------------------
+
+/** When appointment reminders go: never (the default), a day before, or a day and two hours before. */
+export const REMINDER_TIMINGS = ["off", "24h", "24h_2h"] as const;
+export const reminderTimingSchema = z.enum(REMINDER_TIMINGS);
+export type ReminderTiming = z.infer<typeof reminderTimingSchema>;
+export const REMINDER_TIMING_LABELS: Record<ReminderTiming, string> = {
+  off: "Off",
+  "24h": "24 hours before",
+  "24h_2h": "24 hours and 2 hours before",
+};
+export const reminderSettingsSchema = z.object({
+  reminders: reminderTimingSchema,
+  /** Whether a sender is set up. With none, nothing is sent even when reminders are on. */
+  messaging: z.enum(["mock", "off"]),
+});
+export type ReminderSettings = z.infer<typeof reminderSettingsSchema>;
+export const updateReminderSettingsRequestSchema = z.object({ reminders: reminderTimingSchema });
+export type UpdateReminderSettingsRequest = z.infer<typeof updateReminderSettingsRequestSchema>;
+
+export const MESSAGE_CHANNELS = ["whatsapp", "email"] as const;
+export const messageChannelSchema = z.enum(MESSAGE_CHANNELS);
+export type MessageChannel = z.infer<typeof messageChannelSchema>;
+export const MESSAGE_CHANNEL_LABELS: Record<MessageChannel, string> = { whatsapp: "WhatsApp", email: "Email" };
+
+export const HOW_AGREED = ["in_person", "phone", "written", "online_form"] as const;
+export const howAgreedSchema = z.enum(HOW_AGREED);
+export type HowAgreed = z.infer<typeof howAgreedSchema>;
+export const HOW_AGREED_LABELS: Record<HowAgreed, string> = {
+  in_person: "In person",
+  phone: "On the phone",
+  written: "In writing",
+  online_form: "Online form",
+};
+
+export const contactPreferencesSchema = z.object({
+  whatsapp: z.boolean(),
+  email: z.boolean(),
+  howAgreed: howAgreedSchema.nullable(),
+  recordedAt: z.string().nullable(),
+  recordedByName: z.string().nullable(),
+  /** The end of the phone number and the shape of the email on file, or null when there is none. */
+  phoneHint: z.string().nullable(),
+  emailHint: z.string().nullable(),
+});
+export type ContactPreferences = z.infer<typeof contactPreferencesSchema>;
+
+export const updateContactPreferencesRequestSchema = z
+  .object({ whatsapp: z.boolean(), email: z.boolean(), howAgreed: howAgreedSchema.nullable() })
+  .refine((value) => !(value.whatsapp || value.email) || value.howAgreed !== null, {
+    message: "Choose how the client agreed.",
+    path: ["howAgreed"],
+  });
+export type UpdateContactPreferencesRequest = z.infer<typeof updateContactPreferencesRequestSchema>;
+
+export const MESSAGE_KINDS = ["appointment_reminder", "assessment_link", "payment_link", "resource_link"] as const;
+export const messageKindSchema = z.enum(MESSAGE_KINDS);
+export type MessageKind = z.infer<typeof messageKindSchema>;
+export const MESSAGE_KIND_LABELS: Record<MessageKind, string> = {
+  appointment_reminder: "Appointment reminder",
+  assessment_link: "Assessment link",
+  payment_link: "Payment link",
+  resource_link: "Resource link",
+};
+
+export const clientMessageSchema = z.object({
+  id: z.uuid(),
+  channel: messageChannelSchema,
+  kind: messageKindSchema,
+  toHint: z.string(),
+  body: z.string(),
+  status: z.enum(["queued", "sent", "failed"]),
+  error: z.string().nullable(),
+  createdAt: z.string(),
+  sentAt: z.string().nullable(),
+  createdByName: z.string().nullable(),
+});
+export type ClientMessage = z.infer<typeof clientMessageSchema>;
+export const clientMessagesResponseSchema = z.object({ messages: z.array(clientMessageSchema) });
+export type ClientMessagesResponse = z.infer<typeof clientMessagesResponseSchema>;
+
+/** Send a link just made (its secret, as returned when it was made) to the client. */
+export const sendLinkMessageRequestSchema = z.object({
+  kind: z.enum(["assessment_link", "payment_link", "resource_link"]),
+  token: z.string().regex(/^[0-9a-f]{64}$/, "That link isn't valid."),
+  channel: messageChannelSchema,
+});
+export type SendLinkMessageRequest = z.infer<typeof sendLinkMessageRequestSchema>;
+
 export const healthResponseSchema = z.object({ status: z.literal("ok") });
 export const readinessResponseSchema = z.object({ status: z.enum(["ok", "unavailable"]), database: z.enum(["ok", "unavailable"]) });
 

@@ -20,6 +20,7 @@ import { ApiRequestError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { usePractice } from "@/lib/me";
 import { isShareable, resourceKeys, resourceLinkAddress, useClientShares, useResources } from "@/lib/resources";
+import { SendByMessage } from "@/components/messages/send-by-message";
 import { useApi } from "@/lib/services";
 
 const STATUS: Record<ResourceShare["status"], { label: string; tone: "primary" | "neutral" | "warning" }> = {
@@ -187,6 +188,7 @@ function ShareResourceButton({ clientId, clientName }: { clientId: string; clien
               It works until {formatDateTime(created.expiresAt)} and can be opened more than once. You won&apos;t see this link again; if it&apos;s lost, cancel
               it and share a new one.
             </p>
+            <SendByMessage clientId={clientId} kind="resource_link" token={created.token} />
             <div className="flex justify-end">
               <DialogClose asChild>
                 <Button type="button">Done</Button>

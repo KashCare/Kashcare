@@ -24,6 +24,7 @@ import { ApiRequestError } from "@/lib/api";
 import { useLibrary } from "@/lib/assessments";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { usePractice } from "@/lib/me";
+import { SendByMessage } from "@/components/messages/send-by-message";
 import { useApi } from "@/lib/services";
 
 export const linksKey = (practiceId: string, clientId: string) => ["assessment-links", practiceId, clientId] as const;
@@ -114,6 +115,7 @@ export function SendLinkButton({ clientId, clientName, episodes }: { clientId: s
             <p className="text-sm text-foreground-2">
               It works once, until {formatDateTime(created.expiresAt)}. You won&apos;t see this link again; if it&apos;s lost, cancel it and send a new one.
             </p>
+            <SendByMessage clientId={clientId} kind="assessment_link" token={created.token} />
             <div className="flex justify-end">
               <DialogClose asChild>
                 <Button type="button">Done</Button>

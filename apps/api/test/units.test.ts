@@ -52,6 +52,15 @@ describe("configuration", () => {
     expect(() => loadConfig({ ...production, PAYMENT_GATEWAY: "mock" })).toThrow(/can't run in production/);
     expect(() => loadConfig({ ...baseEnv, MOCK_GATEWAY_SECRET: "short" })).toThrow(/MOCK_GATEWAY_SECRET/);
   });
+
+  it("uses the mock message sender in development only; production refuses it", () => {
+    expect(loadConfig(baseEnv)).toMatchObject({ messaging: "mock", reminderIntervalSeconds: 60 });
+    expect(loadConfig({ ...baseEnv, REMINDER_INTERVAL_SECONDS: "0" }).reminderIntervalSeconds).toBe(0);
+    expect(() => loadConfig({ ...baseEnv, REMINDER_INTERVAL_SECONDS: "-1" })).toThrow(/REMINDER_INTERVAL_SECONDS/);
+    const production = { ...baseEnv, NODE_ENV: "production", APP_ORIGINS: "https://app.example" };
+    expect(loadConfig(production).messaging).toBe("off");
+    expect(() => loadConfig({ ...production, MESSAGING: "mock" })).toThrow(/MESSAGING/);
+  });
 });
 
 function runFilter(exception: unknown) {

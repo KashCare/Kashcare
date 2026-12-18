@@ -27,6 +27,9 @@ export const testConfig: ApiConfig = {
   trustProxy: false,
   paymentGateway: "mock",
   gatewaySecret: "fictional-test-gateway-secret-0123456789",
+  messaging: "mock",
+  // Tests run the reminder job by hand.
+  reminderIntervalSeconds: 0,
 };
 
 /**

@@ -612,7 +612,7 @@ Payments go through a **mock gateway only**. No money moves, and no real gateway
 
 **Open points for review**
 - **Tax:** refunds don't change an issued invoice's GST. Whether a credit note is needed, and how the GST summary should treat refunds and invoices voided after filing, is for the practice's accountant.
-- **Data rights:** the client data export (DPDP access request) lists payments but not yet refunds.
+- **Data rights:** the client data export (DPDP access request) lists payments but not yet refunds. *(Closed in section 17.)*
 - **A real gateway** will need:
   - a choice of provider;
   - its own signature scheme in place of the mock's;
@@ -695,7 +695,86 @@ Payments go through a **mock gateway only**. No money moves, and no real gateway
 
 **Open points for review**
 - **Copyright:** the rights field records what the practice says it holds; KashCare can't check it. The wording of the reminder is draft, for legal review.
-- **Data rights:** the client data export (DPDP access request) doesn't yet list resources shared with the client (nor refunds, from billing part 2).
+- **Data rights:** the client data export (DPDP access request) doesn't yet list resources shared with the client (nor refunds, from billing part 2). *(Closed in section 17.)*
 - **Storage:** the 100 MB a practice and 10 MB a file limits are a starting point. Larger needs, or video, would need object storage and a security review.
 - **Virus scanning:** files are checked by type, size and first bytes, and only ever downloaded, but they aren't scanned for malware.
 - **Client portal:** once it exists, shared resources should appear there too, alongside the links.
+
+## 17. Client data export catch-up (for review)
+
+*18 December 2026. The export for a DPDP access request had fallen behind the features built after it.*
+
+- **One migration**, `20261224000100`, additive and re-runnable. It redefines `kashcare.export_client_data` with the same access rules. The format is now `kashcare-client-export-v2`.
+- **Added for everyone who may export the client** (front office and care team):
+  - each invoice's due date, subtotal, GST, void date and reason, and the lines billed;
+  - for each payment: paid online or by hand, its reference, any reversal, and its refunds (amount, method, status, reason, when);
+  - when payment links were made, expired or were cancelled.
+- **Added for the client's care team only:**
+  - assessment links sent on each episode (scale and dates);
+  - resources shared with the client (title, link or file name, dates, and how often opened).
+  - For everyone else, "not included" now names these too.
+- **Never exported:** link secrets. Only their hashes are stored, and the export doesn't include those either.
+- **Tests:** 2 new database tests (256 in total). Two deliberately broken checks fail their tests: refunds left out, and shared resources given to front desk.
+- **Still open:** only the older web app offers the export download. The new app will need an export button when client records move to it.
+
+## 18. Messages and reminders (for review)
+
+*18 December 2026. Choices: WhatsApp and email, through mock senders only; agreement recorded per channel, apart from therapy consent; each practice chooses reminder timing; links can be sent from the app. Out of scope: a practice-wide message log, and cancellation notices.*
+
+**Database** (one migration, `20261225000100`; additive and re-runnable; not yet run against the dev project)
+- **`tenants.reminders`:** off (the default), `24h` or `24h_2h`. A text check, not an enum. Staff read it; owners and clinic admins change it.
+- **`client_contact_preferences`:** WhatsApp yes/no, email yes/no, how the client agreed (in person, on the phone, in writing, online form; required when either is yes), who recorded it and when.
+  - Anyone who can see the client reads and records it; changes are audited.
+  - A channel can't be turned on without a phone number or email on file.
+  - Kept apart from therapy consent, as the DPDP step decided: no new consent type.
+- **`messages`:** every message with its channel, kind, address, neutral text and outcome (waiting, sent, not sent).
+  - Nobody reads or changes the table directly. Only the outcome fields change, once, while a message is waiting.
+  - The text is fixed by the database. It names the practice and the appointment time or link expiry, never a scale, a resource or anything clinical.
+  - A link's secret is never stored: the text holds "[link]", and a check refuses any 64-character hex string.
+- **Sending a link** (`send_link_message`): the secret must open a live link of that kind for that client, and the caller must be allowed to send it:
+  - assessment links: a clinician assigned to the episode;
+  - payment links: billing roles;
+  - resource links: the client's care team.
+
+  The client must have agreed to that channel. At most 20 link messages per client an hour.
+- **Message history** (`list_client_messages`): front office sees reminders and payment links; only the care team also sees assessment and resource links.
+- **The reminder job** runs as a new role, `kashcare_messenger` (no login, no table access). It can call only the two `kashcare_messaging` functions:
+  - `claim_due_reminders` queues each due reminder once (a unique key per session, client, reminder and channel), so several API processes can run it. It then hands out a batch with `skip locked`.
+  - A 24-hour reminder goes once a session is within 24 hours, but not if it's under 3 hours away. A 2-hour reminder goes only if the practice chose both, and not under 15 minutes before.
+  - Only scheduled, uncancelled sessions; expected participants; active clients who agreed and have an address. Practices with reminders off, and demo practices, are skipped.
+  - `record_result` marks it sent, or keeps it waiting after a failure until a third try fails.
+
+**API**
+- `GET/PUT /v1/practices/:p/reminder-settings`; `GET/PUT .../clients/:c/contact-preferences`; `GET .../clients/:c/messages`; `POST .../clients/:c/messages` (a link the caller just made).
+- Sending is two short transactions with the send in between: queue (the database checks everything), send through the adapter, record the outcome. The address the client gets is built only in memory.
+- **`MESSAGING=mock|off`:** mock is the default outside production and **refused in production**. The mock sender keeps the last 100 messages in memory and delivers nothing.
+- `REMINDER_INTERVAL_SECONDS` (default 60; 0 turns the job off).
+- Logs carry counts and outcomes only. No address, text or provider error is logged or stored; a failure is stored as a fixed sentence.
+
+**App**
+- A Messages section on the client page:
+  - what the client agreed to, with only the end of the phone number and the shape of the email;
+  - who recorded it and how they agreed;
+  - a Change dialog;
+  - the message history.
+- "Send by WhatsApp" and "Send by email" in the three "link ready" boxes (assessment, payment, resource), for the channels the client agreed to.
+- An Appointment reminders page, linked from the Clients page for owners and clinic admins. Other staff see it read-only.
+- **Test mode is said everywhere a message appears:** the badge reads "Sent (test)" and the confirmation reads "recorded as sent … not delivered". This keeps staff from believing a client was told.
+
+**Tests**
+- 23 database tests (279 in all) and 6 API tests (100 in all).
+- 14 app tests (148 in all) and 2 browser tests on desktop and phone (34 in all).
+- Six deliberately broken checks fail their tests:
+  - demo practices reminded;
+  - clinical links shown to front desk;
+  - payment links sent by non-billing staff;
+  - failures retried forever;
+  - the test-mode notice removed;
+  - the reminders link shown to everyone.
+
+**Still open**
+- Real WhatsApp (Business API with approved templates) and email providers, with delivery receipts. Until then, nothing reaches clients.
+- Legal review of the reminder and agreement wording, and of the WhatsApp template text once a provider is chosen.
+- The new app has no session booking yet. Sessions booked through the web app still get reminders.
+- The reminder text uses India time; practices elsewhere would need a time zone setting.
+
