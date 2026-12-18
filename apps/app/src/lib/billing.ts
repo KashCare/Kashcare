@@ -1,5 +1,8 @@
 import {
   billingSettingsSchema,
+  collectionsReportSchema,
+  gstSummaryReportSchema,
+  outstandingReportSchema,
   invoiceDetailSchema,
   invoiceListResponseSchema,
   unbilledSessionsResponseSchema,
@@ -90,7 +93,45 @@ export const billingKeys = {
   list: (practiceId: string, query: InvoiceListQuery) => ["billing", practiceId, "invoices", query] as const,
   invoice: (practiceId: string, invoiceId: string) => ["billing", practiceId, "invoice", invoiceId] as const,
   unbilled: (practiceId: string, clientId: string) => ["billing", practiceId, "unbilled", clientId] as const,
+  report: (practiceId: string, name: string, from?: string, to?: string) => ["billing", practiceId, "report", name, from, to] as const,
 };
+
+/** The address a client pays from. The secret is in the #fragment, which browsers never send to a server. */
+export const payLinkAddress = (token: string) => `${window.location.origin}/pay#${token}`;
+
+export function useCollections(practiceId: string, from: string, to: string, enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: billingKeys.report(practiceId, "collections", from, to),
+    queryFn: ({ signal }) => api.get(`v1/practices/${practiceId}/billing-reports/collections`, collectionsReportSchema, { signal, query: { from, to } }),
+    enabled: enabled && from !== "" && to !== "" && from <= to,
+  });
+}
+
+export function useOutstanding(practiceId: string, enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: billingKeys.report(practiceId, "outstanding"),
+    queryFn: ({ signal }) => api.get(`v1/practices/${practiceId}/billing-reports/outstanding`, outstandingReportSchema, { signal }),
+    enabled,
+  });
+}
+
+export function useGstSummary(practiceId: string, from: string, to: string, enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: billingKeys.report(practiceId, "gst", from, to),
+    queryFn: ({ signal }) => api.get(`v1/practices/${practiceId}/billing-reports/gst-summary`, gstSummaryReportSchema, { signal, query: { from, to } }),
+    enabled: enabled && from !== "" && to !== "" && from <= to,
+  });
+}
+
+/** The Indian financial year (April to March) a date falls in, as its first and last days. */
+export function financialYear(day: string): { from: string; to: string; label: string } {
+  const [y, m] = day.split("-").map(Number);
+  const start = m >= 4 ? y : y - 1;
+  return { from: `${start}-04-01`, to: `${start + 1}-03-31`, label: `${start}-${String((start + 1) % 100).padStart(2, "0")}` };
+}
 
 export function useBillingSettings(practiceId: string, enabled = true) {
   const api = useApi();

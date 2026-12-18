@@ -9,7 +9,11 @@
  * anyone else.
  *
  * Public requests (a client opening an assessment link) run as `anon`,
- * which can call only the `kashcare_links` functions.
+ * which can call only the `kashcare_links` and `kashcare_pay` functions.
+ *
+ * Payment gateway callbacks run as `kashcare_payment_gateway`, which can call
+ * only the `kashcare_gateway` functions, and only after the API has checked
+ * the gateway's signature.
  *
  * The connection role itself should have no table privileges (see the
  * `kashcare_api` role migration), so a query that somehow skipped the role
@@ -69,7 +73,15 @@ export class Database {
     return this.inTransaction("anon", { role: "anon" }, work);
   }
 
-  private async inTransaction<T>(role: "authenticated" | "anon", claims: object, work: (sql: SqlClient) => Promise<T>): Promise<T> {
+  /**
+   * Run `work` as the payment gateway: only for a callback whose signature
+   * has been checked. Can call the kashcare_gateway functions and nothing else.
+   */
+  asGateway<T>(work: (sql: SqlClient) => Promise<T>): Promise<T> {
+    return this.inTransaction("kashcare_payment_gateway", { role: "kashcare_payment_gateway" }, work);
+  }
+
+  private async inTransaction<T>(role: "authenticated" | "anon" | "kashcare_payment_gateway", claims: object, work: (sql: SqlClient) => Promise<T>): Promise<T> {
     const connection = await this.connector.connect();
     const sql: SqlClient = { query: (text, params) => connection.query(text, params) };
     try {

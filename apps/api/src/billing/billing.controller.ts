@@ -7,6 +7,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiQuery,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from "@nestjs/swagger";
@@ -20,6 +21,12 @@ import {
   invoiceListResponseSchema,
   issuedInvoiceSchema,
   issueInvoiceRequestSchema,
+  paymentLinkCreatedSchema,
+  refundCreatedSchema,
+  refundRequestSchema,
+  type PaymentLinkCreated,
+  type RefundCreated,
+  type RefundRequest,
   reasonRequestSchema,
   recordPaymentRequestSchema,
   unbilledSessionsResponseSchema,
@@ -41,13 +48,15 @@ import {
 } from "@kashcare/shared";
 
 import { CurrentUser } from "../auth/auth.guard.js";
-import { notFound } from "../common/api-error.js";
+import { ApiError, notFound } from "../common/api-error.js";
+import { log } from "../common/log.js";
 import { iso, isoDate } from "../common/dates.js";
 import { openApiSchema } from "../common/openapi.js";
 import { UuidPipe, ZodPipe } from "../common/validation.js";
 import type { Database, Identity, SqlClient } from "../db/database.js";
 import { requirePermission } from "../practices/practice-access.js";
-import { DATABASE } from "../tokens.js";
+import { onlinePaymentsOff, type Payments } from "../payments/gateway.js";
+import { DATABASE, PAYMENTS } from "../tokens.js";
 
 const errors = {
   forbidden: ApiForbiddenResponse({ schema: openApiSchema(apiErrorSchema) }),
@@ -208,7 +217,10 @@ type DetailJson = Omit<InvoiceDetail, "paidPaise" | "payments"> & {
 @ApiBearerAuth()
 @Controller("v1/practices/:practiceId/invoices")
 export class InvoicesController {
-  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(PAYMENTS) private readonly payments: Payments
+  ) {}
 
   @Get()
   @ApiQuery({ name: "status", required: false, enum: invoiceListQuerySchema.shape.status.unwrap().options })
@@ -414,6 +426,95 @@ export class InvoicesController {
     });
   }
 
+  /**
+   * A link the client pays this invoice through, without an account. The
+   * secret is returned once; any earlier link for the invoice stops working.
+   */
+  @Post(":invoiceId/payment-link")
+  @ApiCreatedResponse({ schema: openApiSchema(paymentLinkCreatedSchema) })
+  @ApiServiceUnavailableResponse({ schema: openApiSchema(apiErrorSchema) })
+  @errors.forbidden
+  @errors.notFound
+  @errors.rule
+  async createPaymentLink(
+    @CurrentUser() identity: Identity,
+    @Param("practiceId", new UuidPipe()) practiceId: string,
+    @Param("invoiceId", new UuidPipe()) invoiceId: string
+  ): Promise<PaymentLinkCreated> {
+    if (!this.payments) throw onlinePaymentsOff();
+    return this.db.asUser(identity, async (sql) => {
+      await requirePermission(sql, identity, practiceId, "billing", "create", "all");
+      await requireInvoice(sql, practiceId, invoiceId);
+      const { rows } = await sql.query<{ id: string; token: string; expires_at: Date | string }>(
+        "select * from kashcare.create_payment_link($1)",
+        [invoiceId]
+      );
+      return { id: rows[0].id, token: rows[0].token, expiresAt: iso(rows[0].expires_at) };
+    });
+  }
+
+  @Post(":invoiceId/payment-link/:linkId/cancel")
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  @errors.forbidden
+  @errors.notFound
+  @errors.rule
+  async cancelPaymentLink(
+    @CurrentUser() identity: Identity,
+    @Param("practiceId", new UuidPipe()) practiceId: string,
+    @Param("invoiceId", new UuidPipe()) invoiceId: string,
+    @Param("linkId", new UuidPipe()) linkId: string
+  ): Promise<void> {
+    await this.db.asUser(identity, async (sql) => {
+      await requirePermission(sql, identity, practiceId, "billing", "update", "all");
+      await requireInvoice(sql, practiceId, invoiceId);
+      const link = await sql.query("select 1 from kashcare.payment_links where id = $1 and invoice_id = $2", [linkId, invoiceId]);
+      if (link.rows.length === 0) throw notFound("link_not_found", "That link wasn't found.");
+      await sql.query("select kashcare.revoke_payment_link($1)", [linkId]);
+    });
+  }
+
+  /**
+   * Refunds part or all of a payment, with a reason. A payment recorded by
+   * hand is refunded by hand and counts at once; an online one goes back
+   * through the gateway and counts when the gateway confirms it.
+   */
+  @Post(":invoiceId/payments/:paymentId/refunds")
+  @ApiCreatedResponse({ schema: openApiSchema(refundCreatedSchema) })
+  @errors.forbidden
+  @errors.notFound
+  @errors.rule
+  async refund(
+    @CurrentUser() identity: Identity,
+    @Param("practiceId", new UuidPipe()) practiceId: string,
+    @Param("invoiceId", new UuidPipe()) invoiceId: string,
+    @Param("paymentId", new UuidPipe()) paymentId: string,
+    @Body(new ZodPipe(refundRequestSchema)) body: RefundRequest
+  ): Promise<RefundCreated> {
+    const refund = await this.db.asUser(identity, async (sql) => {
+      await requirePermission(sql, identity, practiceId, "billing", "update", "all");
+      await requireInvoice(sql, practiceId, invoiceId);
+      const payment = await sql.query("select 1 from kashcare.payments where id = $1 and invoice_id = $2", [paymentId, invoiceId]);
+      if (payment.rows.length === 0) throw notFound("payment_not_found", "That payment wasn't found.");
+      const { rows } = await sql.query<{ id: string; status: RefundCreated["status"]; provider: string; provider_ref: string | null }>(
+        "select * from kashcare.refund_payment($1, $2, $3, $4)",
+        [paymentId, body.amountPaise, body.reason, body.method ?? null]
+      );
+      return rows[0];
+    });
+    if (refund.provider === "manual") return { id: refund.id, status: refund.status };
+    // Online: the refund is saved as pending first, then sent to the gateway,
+    // whose signed callback marks it processed.
+    if (!this.payments || !refund.provider_ref) return { id: refund.id, status: "pending" };
+    try {
+      await this.payments.gateway.refund(refund.provider_ref);
+    } catch (error) {
+      log.warn("gateway.refund_failed", { code: error instanceof ApiError ? error.code : "unknown" });
+      return { id: refund.id, status: "pending" };
+    }
+    return { id: refund.id, status: "succeeded" };
+  }
+
   /** A payment recorded in error: kept, marked reversed, no longer counted. */
   @Post(":invoiceId/payments/:paymentId/reverse")
   @HttpCode(204)
@@ -455,7 +556,16 @@ async function readInvoice(sql: SqlClient, practiceId: string, invoiceId: string
     issuedOn: isoDate(rest.issuedOn),
     dueOn: isoDate(rest.dueOn),
     voidedAt: rest.voidedAt === null ? null : iso(rest.voidedAt),
-    paidPaise: payments.filter((p) => p.reversedAt === null).reduce((sum, p) => sum + p.amountPaise, 0),
-    payments: payments.map((p) => ({ ...p, receivedAt: iso(p.receivedAt), reversedAt: p.reversedAt === null ? null : iso(p.reversedAt) })),
+    // What stands: payments not reversed, less refunds the money has gone back for.
+    paidPaise: payments
+      .filter((p) => p.reversedAt === null)
+      .reduce((sum, p) => sum + p.amountPaise - p.refunds.filter((r) => r.status === "succeeded").reduce((n, r) => n + r.amountPaise, 0), 0),
+    payments: payments.map((p) => ({
+      ...p,
+      receivedAt: iso(p.receivedAt),
+      reversedAt: p.reversedAt === null ? null : iso(p.reversedAt),
+      refunds: p.refunds.map((r) => ({ ...r, createdAt: iso(r.createdAt), refundedAt: r.refundedAt === null ? null : iso(r.refundedAt) })),
+    })),
+    paymentLink: rest.paymentLink && { id: rest.paymentLink.id, createdAt: iso(rest.paymentLink.createdAt), expiresAt: iso(rest.paymentLink.expiresAt) },
   };
 }

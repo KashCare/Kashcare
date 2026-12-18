@@ -132,7 +132,7 @@ describe("completing a link without an account", () => {
   it("gives one answer for every unusable link, and a clear one for bad answers", async () => {
     const unknown = await publicPost("open", { token: "c".repeat(64) });
     expect(unknown.status).toBe(404);
-    expect(apiErrorSchema.parse(unknown.body).error).toMatchObject({ code: "link_unavailable", message: expect.stringMatching(/Ask your clinician for a new one/) });
+    expect(apiErrorSchema.parse(unknown.body).error).toMatchObject({ code: "link_unavailable", message: expect.stringMatching(/Ask the practice for a new one/) });
     expect((await publicPost("open", { token: "short" })).status).toBe(400);
 
     const { client, episode } = await newClient("Answers");

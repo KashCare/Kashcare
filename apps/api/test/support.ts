@@ -25,6 +25,8 @@ export const testConfig: ApiConfig = {
   appOrigins: [APP_ORIGIN],
   docs: true,
   trustProxy: false,
+  paymentGateway: "mock",
+  gatewaySecret: "fictional-test-gateway-secret-0123456789",
 };
 
 /**
@@ -79,10 +81,14 @@ export function userClaims(user: TestUser, extra: JWTPayload = {}): JWTPayload {
   };
 }
 
-export async function startApi(db: PGlite, verifier: TokenVerifier, overrides: { rateLimit?: number; connector?: Connector } = {}) {
+export async function startApi(
+  db: PGlite,
+  verifier: TokenVerifier,
+  overrides: { rateLimit?: number; connector?: Connector; config?: Partial<ApiConfig> } = {}
+) {
   silenceLogs(true);
   const database = new Database(overrides.connector ?? pgliteConnector(db));
-  const app = await createApp({ config: testConfig, database, verifier, logger: false, rateLimit: overrides.rateLimit });
+  const app = await createApp({ config: { ...testConfig, ...overrides.config }, database, verifier, logger: false, rateLimit: overrides.rateLimit });
   await app.init();
   return { app, database, server: app.getHttpServer() };
 }

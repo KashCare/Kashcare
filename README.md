@@ -28,11 +28,16 @@ Phase 1 is being built in steps, each reviewed before the next:
   - clinicians send a one-use link that lasts 7 days, and the client answers on their own device without an account;
   - the client sees a privacy notice and helplines (Tele MANAS 14416, 112), never a score;
   - a print-ready assessment report that the browser saves as PDF; each one opened is logged.
-- **Billing, part 1 (in review):**
+- **Billing, part 1:**
   - invoices from a client's completed sessions, numbered on issue per financial year;
   - totals and optional GST (off by default) calculated in the database;
   - payments recorded by hand; mistakes are voided or reversed with a reason, never edited;
   - print-ready invoices; only owners, admins and front desk can bill.
+- **Billing, part 2 (in review):**
+  - front desk copies a 7-day payment link; the client pays by UPI or card without an account, through a **mock gateway (no real money)**;
+  - a payment counts only when the gateway's signed callback confirms it; the mock gateway is refused in production;
+  - full or partial refunds with a reason; the amount owed goes back up;
+  - reports: collections by day and method, outstanding invoices by age, and a GST summary by month.
 
 The web app's screens that aren't yet connected to the database (sessions, assessments, reports, finances, insights) still run on browser-only demo data.
 

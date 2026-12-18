@@ -43,6 +43,15 @@ describe("configuration", () => {
     expect(loadConfig({ ...baseEnv, NODE_ENV: "production", APP_ORIGINS: "https://app.example" }).docs).toBe(false);
     expect(() => loadConfig({ ...baseEnv, APP_ORIGINS: "https://app.example/path" })).toThrow(/not an origin/);
   });
+
+  it("uses the mock payment gateway in development only; production refuses it", () => {
+    expect(loadConfig(baseEnv)).toMatchObject({ paymentGateway: "mock", gatewaySecret: null });
+    expect(loadConfig({ ...baseEnv, PAYMENT_GATEWAY: "off" }).paymentGateway).toBe("off");
+    const production = { ...baseEnv, NODE_ENV: "production", APP_ORIGINS: "https://app.example" };
+    expect(loadConfig(production).paymentGateway).toBe("off");
+    expect(() => loadConfig({ ...production, PAYMENT_GATEWAY: "mock" })).toThrow(/can't run in production/);
+    expect(() => loadConfig({ ...baseEnv, MOCK_GATEWAY_SECRET: "short" })).toThrow(/MOCK_GATEWAY_SECRET/);
+  });
 });
 
 function runFilter(exception: unknown) {

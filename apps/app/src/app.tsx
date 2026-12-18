@@ -18,6 +18,8 @@ export const routes: RouteObject[] = [
       { path: "/verify", lazy: async () => ({ Component: (await import("@/routes/verify")).VerifyPage }) },
       // Public: a client completing an assessment link. No account, no shell.
       { path: "/complete", lazy: async () => ({ Component: (await import("@/routes/complete")).CompleteAssessmentPage }) },
+      // Public: a client paying an invoice from a payment link. No account, no shell.
+      { path: "/pay", lazy: async () => ({ Component: (await import("@/routes/pay")).PayInvoicePage }) },
       {
         Component: RequireAuth,
         children: [
@@ -36,6 +38,7 @@ export const routes: RouteObject[] = [
               { path: "clients/:clientId/report", lazy: async () => ({ Component: (await import("@/routes/report")).ReportPage }) },
               { path: "billing", lazy: async () => ({ Component: (await import("@/routes/billing")).BillingPage }) },
               { path: "billing/settings", lazy: async () => ({ Component: (await import("@/routes/billing-settings")).BillingSettingsPage }) },
+              { path: "billing/reports", lazy: async () => ({ Component: (await import("@/routes/billing-reports")).BillingReportsPage }) },
               { path: "billing/new", lazy: async () => ({ Component: (await import("@/routes/invoice-editor")).InvoiceEditorPage }) },
               { path: "billing/invoices/:invoiceId", lazy: async () => ({ Component: (await import("@/routes/invoice")).InvoicePage }) },
               {

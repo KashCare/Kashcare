@@ -168,7 +168,7 @@ describe("an invoice", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Void" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/Reverse them first/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Refund it \(or reverse a payment recorded in error\) first/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Void invoice" }));
     expect(await within(dialog).findByText("Give a short reason.")).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();

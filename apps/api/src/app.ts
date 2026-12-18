@@ -28,6 +28,8 @@ export async function createApp(options: CreateAppOptions): Promise<NestExpressA
   const app = await NestFactory.create<NestExpressApplication>(ApiModule.register(deps), {
     logger: logger ?? ["error", "warn"],
     bodyParser: false,
+    // Keeps the exact bytes of JSON bodies for checking gateway callback signatures.
+    rawBody: true,
   });
 
   app.set("trust proxy", deps.config.trustProxy);
@@ -37,7 +39,7 @@ export async function createApp(options: CreateAppOptions): Promise<NestExpressA
   app.useSecurityHeaders();
   app.enableCors({
     origin: deps.config.appOrigins,
-    methods: ["GET", "POST", "PATCH", "DELETE"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     allowedHeaders: ["Authorization", "Content-Type", "X-Request-Id"],
     exposedHeaders: ["X-Request-Id"],
     credentials: false,

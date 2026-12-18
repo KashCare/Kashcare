@@ -16,6 +16,13 @@ export type ApiConfig = {
   docs: boolean;
   /** Express "trust proxy" setting, so rate limits see the real client address behind a proxy. */
   trustProxy: boolean | number;
+  /**
+   * Online payments. "mock" is a pretend gateway in this process: no money
+   * moves. It is refused in production, where anyone could "pay" with it.
+   */
+  paymentGateway: "mock" | "off";
+  /** Key the mock gateway signs its callbacks with. Random per process when not set. */
+  gatewaySecret: string | null;
 };
 
 const flag = z.enum(["true", "false", "1", "0"]).transform((value) => value === "true" || value === "1");
@@ -32,6 +39,8 @@ const envSchema = z.object({
     .string()
     .regex(/^(true|false|\d+)$/)
     .optional(),
+  PAYMENT_GATEWAY: z.enum(["mock", "off"]).optional(),
+  MOCK_GATEWAY_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
 });
 
 export class ConfigError extends Error {
@@ -68,6 +77,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   }
   const trustProxy = e.TRUST_PROXY === undefined || e.TRUST_PROXY === "false" ? false : e.TRUST_PROXY === "true" ? true : Number(e.TRUST_PROXY);
 
+  const paymentGateway = e.PAYMENT_GATEWAY ?? (e.NODE_ENV === "production" ? "off" : "mock");
+  if (paymentGateway === "mock" && e.NODE_ENV === "production") {
+    throw new ConfigError("PAYMENT_GATEWAY: the mock gateway takes no real money, so it can't run in production. Set it to off.");
+  }
+
   return {
     nodeEnv: e.NODE_ENV,
     port: e.PORT,
@@ -77,5 +91,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     appOrigins,
     docs: e.API_DOCS ?? e.NODE_ENV !== "production",
     trustProxy,
+    paymentGateway,
+    gatewaySecret: e.MOCK_GATEWAY_SECRET ?? null,
   };
 }

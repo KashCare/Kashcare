@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { ROLES } from "../src/permissions.js";
-import { clientListQuerySchema, meResponseSchema, roleSchema } from "../src/api.js";
+import {
+  ageingBucket,
+  clientListQuerySchema,
+  meResponseSchema,
+  mockGatewayPayRequestSchema,
+  refundRequestSchema,
+  reportRangeQuerySchema,
+  roleSchema,
+  startCheckoutRequestSchema,
+} from "../src/api.js";
 
 describe("API contract", () => {
   it("knows every role in the permission table", () => {
@@ -28,5 +37,21 @@ describe("API contract", () => {
     expect(clientListQuerySchema.safeParse({ search: "x".repeat(81) }).success).toBe(false);
     expect(clientListQuerySchema.safeParse({ clinicianId: "not-a-uuid" }).success).toBe(false);
     expect(clientListQuerySchema.parse({ search: "  asha  " })).toEqual({ search: "asha" });
+  });
+});
+
+describe("billing, part 2", () => {
+  it("puts outstanding invoices in ageing buckets by days past due", () => {
+    expect([-5, 0, 1, 30, 31, 60, 61, 90, 91, 400].map(ageingBucket)).toEqual([
+      "current", "current", "1-30", "1-30", "31-60", "31-60", "61-90", "61-90", "90+", "90+",
+    ]);
+  });
+
+  it("takes only a well-formed mock order and an online method at checkout", () => {
+    expect(mockGatewayPayRequestSchema.safeParse({ orderId: `order_${"a".repeat(24)}`, outcome: "success" }).success).toBe(true);
+    expect(mockGatewayPayRequestSchema.safeParse({ orderId: "order_x", outcome: "success" }).success).toBe(false);
+    expect(startCheckoutRequestSchema.safeParse({ token: "a".repeat(64), method: "cash" }).success).toBe(false);
+    expect(reportRangeQuerySchema.safeParse({ from: "2026-12-31", to: "2026-12-01" }).success).toBe(false);
+    expect(refundRequestSchema.safeParse({ amountPaise: 100, reason: "ok" }).success).toBe(false);
   });
 });

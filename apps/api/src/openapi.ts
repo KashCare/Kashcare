@@ -23,6 +23,8 @@ const app = await createApp({
     appOrigins: [],
     docs: false,
     trustProxy: false,
+    paymentGateway: "mock",
+    gatewaySecret: null,
   },
   database: new Database(offline),
   verifier: new TokenVerifier(() => Promise.reject(new Error("offline")), "offline"),

@@ -86,10 +86,16 @@ export async function mockServices(page: Page, options: Options = {}) {
   // Billing in this browser session. The real database calculates totals; this mirrors it without GST.
   const SESSION_ID = "6c7d8e9f-0a1b-4c2d-8e3f-4a5b6c7d8e9f";
   let billed = false;
-  type Invoice = { id: string; clientId: string; number: string | null; status: string; issuedOn: string | null; dueOn: string | null; lines: { id: string; sessionId: string | null; description: string; amountPaise: number; waived: boolean }[]; payments: { id: string; amountPaise: number; method: string; reference: string | null; receivedAt: string; recordedByName: string; reversedAt: null; reverseReason: null }[] };
+  type Invoice = { id: string; clientId: string; number: string | null; status: string; issuedOn: string | null; dueOn: string | null; lines: { id: string; sessionId: string | null; description: string; amountPaise: number; waived: boolean }[]; payments: Payment[]; paymentLink: { id: string; token: string; createdAt: string; expiresAt: string } | null };
+  type Refund = { id: string; amountPaise: number; method: string; status: string; reason: string; refundedAt: string | null; createdAt: string; createdByName: string | null };
+  type Payment = { id: string; amountPaise: number; method: string; reference: string | null; receivedAt: string; recordedByName: string | null; reversedAt: null; reverseReason: null; online: boolean; refunds: Refund[] };
+  // Online checkouts started in this browser session: order id → invoice and amount.
+  const orders = new Map<string, { invoice: Invoice; amountPaise: number; method: string }>();
   const invoices: Invoice[] = [];
   const totalOf = (inv: Invoice) => inv.lines.reduce((sum, l) => sum + (l.waived ? 0 : l.amountPaise), 0);
-  const paidOf = (inv: Invoice) => inv.payments.reduce((sum, p) => sum + p.amountPaise, 0);
+  const paidOf = (inv: Invoice) =>
+    inv.payments.reduce((sum, p) => sum + p.amountPaise - p.refunds.filter((r) => r.status === "succeeded").reduce((n, r) => n + r.amountPaise, 0), 0);
+  const statusOf = (inv: Invoice) => (paidOf(inv) >= totalOf(inv) ? "paid" : paidOf(inv) > 0 ? "partially_paid" : "issued");
   const detailOf = (inv: Invoice) => {
     const client = CLIENTS.find((c) => c.id === inv.clientId)!;
     return {
@@ -99,6 +105,7 @@ export async function mockServices(page: Page, options: Options = {}) {
       sellerName: "Fictional Valley Clinic LLP", sellerAddress: "1 Fictional Road, Bengaluru", sellerGstin: null, sellerStateCode: "29",
       voidedAt: null, voidReason: null, replacesInvoiceId: null, replacesNumber: null, replacedById: null,
       lines: inv.lines, payments: inv.payments,
+      paymentLink: inv.paymentLink && { id: inv.paymentLink.id, createdAt: inv.paymentLink.createdAt, expiresAt: inv.paymentLink.expiresAt },
     };
   };
   const score = (body: { episodeId: string; assessmentId: string; answers: number[] }, viaLink: boolean) => {
@@ -208,6 +215,32 @@ export async function mockServices(page: Page, options: Options = {}) {
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const auth = request.headers()["authorization"];
     const reply = (json: unknown, status = 200) => route.fulfill({ status, headers: cors, json });
+    if (url.pathname.startsWith("/v1/public/payment-links/") || url.pathname === "/v1/public/mock-gateway/pay") {
+      seen.publicAuthHeaders.push(auth ?? "");
+      const body = request.postDataJSON() as { token?: string; method?: string; orderId?: string; outcome?: string };
+      if (url.pathname === "/v1/public/mock-gateway/pay") {
+        const order = orders.get(body.orderId ?? "");
+        if (!order) return reply({ error: { code: "order_not_found", message: "That payment wasn't started here." } }, 404);
+        orders.delete(body.orderId ?? "");
+        if (body.outcome !== "success") return reply({ status: "failed" });
+        // What the gateway's signed callback does in the real API.
+        order.invoice.payments.push({ id: `e1f2a3b4-c5d6-4e7f-8a9b-${String(order.invoice.payments.length + 1).padStart(12, "0")}`, amountPaise: order.amountPaise, method: order.method, reference: "pay_e2efictional01", receivedAt: new Date().toISOString(), recordedByName: null, reversedAt: null, reverseReason: null, online: true, refunds: [] });
+        order.invoice.status = statusOf(order.invoice);
+        return reply({ status: "captured" });
+      }
+      const owner = invoices.find((inv) => inv.paymentLink?.token === body.token);
+      if (!owner) return reply({ error: { code: "link_unavailable", message: "This link can't be used." } }, 404);
+      const d = detailOf(owner);
+      const balance = Math.max(d.totalPaise - d.paidPaise, 0);
+      if (url.pathname.endsWith("/open")) {
+        return reply({ practiceName: CLINIC.practiceName, sellerName: d.sellerName, sellerAddress: d.sellerAddress, sellerGstin: null, number: d.number, issuedOn: d.issuedOn, dueOn: d.dueOn,
+          lines: d.lines.map((l) => ({ description: l.description, amountPaise: l.amountPaise, waived: l.waived })), subtotalPaise: d.subtotalPaise, cgstPaise: 0, sgstPaise: 0, igstPaise: 0,
+          totalPaise: d.totalPaise, paidPaise: d.paidPaise, balancePaise: balance, expiresAt: owner.paymentLink!.expiresAt, onlinePayments: true });
+      }
+      const orderId = `order_${String(orders.size + 1).padStart(24, "0")}`;
+      orders.set(orderId, { invoice: owner, amountPaise: balance, method: body.method ?? "upi" });
+      return reply({ orderId, amountPaise: balance, gateway: "mock" });
+    }
     if (url.pathname.startsWith("/v1/public/assessment-links/")) {
       seen.publicAuthHeaders.push(auth ?? "");
       const body = request.postDataJSON() as { token: string; answers?: number[] };
@@ -261,11 +294,50 @@ export async function mockServices(page: Page, options: Options = {}) {
       const body = request.postDataJSON() as { clientId: string; lines: { sessionId?: string | null; description: string; amountPaise: number; waived?: boolean }[] };
       seen.posts.push({ path: rest, body });
       const id = `b1c2d3e4-f5a6-4b7c-8d9e-${String(invoices.length + 1).padStart(12, "0")}`;
-      invoices.push({ id, clientId: body.clientId, number: null, status: "draft", issuedOn: null, dueOn: null, payments: [],
+      invoices.push({ id, clientId: body.clientId, number: null, status: "draft", issuedOn: null, dueOn: null, payments: [], paymentLink: null,
         lines: body.lines.map((l, i) => ({ id: `c1d2e3f4-a5b6-4c7d-8e9f-${String(i + 1).padStart(12, "0")}`, sessionId: l.sessionId ?? null, description: l.description, amountPaise: l.amountPaise, waived: l.waived ?? false })) });
       billed = body.lines.some((l) => l.sessionId === SESSION_ID);
       return ok({ id }, 201);
     }
+    const linkMatch = /^\/invoices\/([^/]+)\/payment-link$/.exec(rest);
+    const linked = linkMatch && invoices.find((inv) => inv.id === linkMatch[1]);
+    if (linked) {
+      const token = Array.from({ length: 64 }, (_, i) => "0123456789abcdef"[(i * 5 + 3) % 16]).join("");
+      linked.paymentLink = { id: "f1a2b3c4-d5e6-4f7a-8b9c-000000000001", token, createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() };
+      seen.posts.push({ path: rest, body: {} });
+      return ok({ id: linked.paymentLink.id, token, expiresAt: linked.paymentLink.expiresAt }, 201);
+    }
+    const refundMatch = /^\/invoices\/([^/]+)\/payments\/([^/]+)\/refunds$/.exec(rest);
+    const refunded = refundMatch && invoices.find((inv) => inv.id === refundMatch[1]);
+    const refundedPayment = refunded && refunded.payments.find((p) => p.id === refundMatch[2]);
+    if (refunded && refundedPayment) {
+      const body = request.postDataJSON() as { amountPaise: number; reason: string; method: string | null };
+      seen.posts.push({ path: rest, body });
+      const id = `a2b3c4d5-e6f7-4a8b-9c0d-${String(refundedPayment.refunds.length + 1).padStart(12, "0")}`;
+      const at = new Date().toISOString();
+      refundedPayment.refunds.push({ id, amountPaise: body.amountPaise, method: body.method ?? refundedPayment.method, status: "succeeded", reason: body.reason, refundedAt: at, createdAt: at, createdByName: "Fictional Desk" });
+      refunded.status = statusOf(refunded);
+      return ok({ id, status: "succeeded" }, 201);
+    }
+    if (rest === "/billing-reports/collections") {
+      const rows = invoices.flatMap((inv) =>
+        inv.payments.flatMap((p) => [
+          { day: p.receivedAt.slice(0, 10), method: p.method, receivedPaise: p.amountPaise, payments: 1, refundedPaise: 0, refunds: 0 },
+          ...p.refunds.map((r) => ({ day: (r.refundedAt ?? r.createdAt).slice(0, 10), method: r.method, receivedPaise: 0, payments: 0, refundedPaise: r.amountPaise, refunds: 1 })),
+        ])
+      );
+      return ok({ from: url.searchParams.get("from"), to: url.searchParams.get("to"), rows });
+    }
+    if (rest === "/billing-reports/outstanding") {
+      return ok({
+        asOf: new Date().toISOString().slice(0, 10),
+        invoices: invoices.filter((inv) => ["issued", "partially_paid"].includes(inv.status)).map((inv) => {
+          const d = detailOf(inv);
+          return { invoiceId: d.id, number: d.number, clientId: d.clientId, clientName: d.billToName, issuedOn: d.issuedOn, dueOn: d.dueOn, totalPaise: d.totalPaise, balancePaise: d.totalPaise - d.paidPaise, daysPastDue: 0, bucket: "current" };
+        }),
+      });
+    }
+    if (rest === "/billing-reports/gst-summary") return ok({ from: url.searchParams.get("from"), to: url.searchParams.get("to"), months: [] });
     const invoiceMatch = /^\/invoices\/([^/]+)(?:\/(issue|payments))?$/.exec(rest);
     const invoice = invoiceMatch && invoices.find((inv) => inv.id === invoiceMatch[1]);
     if (invoice && !invoiceMatch[2]) return ok(detailOf(invoice));
@@ -278,8 +350,8 @@ export async function mockServices(page: Page, options: Options = {}) {
     if (invoice && invoiceMatch[2] === "payments") {
       const body = request.postDataJSON() as { amountPaise: number; method: string; receivedOn: string; reference: string | null };
       seen.posts.push({ path: rest, body });
-      invoice.payments.push({ id: `d1e2f3a4-b5c6-4d7e-8f9a-${String(invoice.payments.length + 1).padStart(12, "0")}`, amountPaise: body.amountPaise, method: body.method, reference: body.reference, receivedAt: `${body.receivedOn}T06:30:00Z`, recordedByName: "Fictional Desk", reversedAt: null, reverseReason: null });
-      invoice.status = paidOf(invoice) >= totalOf(invoice) ? "paid" : "partially_paid";
+      invoice.payments.push({ id: `d1e2f3a4-b5c6-4d7e-8f9a-${String(invoice.payments.length + 1).padStart(12, "0")}`, amountPaise: body.amountPaise, method: body.method, reference: body.reference, receivedAt: `${body.receivedOn}T06:30:00Z`, recordedByName: "Fictional Desk", reversedAt: null, reverseReason: null, online: false, refunds: [] });
+      invoice.status = statusOf(invoice);
       return ok({ id: invoice.payments.at(-1)!.id }, 201);
     }
     const linksMatch = /^\/clients\/([^/]+)\/(assessment-links|assessment-report)(?:\/([^/]+)\/cancel)?$/.exec(rest);

@@ -3,6 +3,10 @@ import type {
   BillingSettings,
   InvoiceDetail,
   InvoiceListResponse,
+  CollectionsReport,
+  GstSummaryReport,
+  OutstandingReport,
+  PayInvoice,
   AssessmentDetail,
   AssessmentReportResponse,
   ClientAssessmentLinksResponse,
@@ -383,6 +387,7 @@ export const DRAFT: InvoiceDetail = {
   replacedById: null,
   lines: [{ id: "4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f81", sessionId: SESSION_ID, description: "Individual session, 10 Dec 2026", amountPaise: 200000, waived: false }],
   payments: [],
+  paymentLink: null,
 };
 
 export const ISSUED: InvoiceDetail = {
@@ -402,7 +407,115 @@ export const ISSUED: InvoiceDetail = {
       recordedByName: "Fictional Desk",
       reversedAt: null,
       reverseReason: null,
+      online: false,
+      refunds: [],
     },
+  ],
+};
+
+export const PAY_TOKEN = "cd".repeat(32);
+export const PAY_LINK_ID = "6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c";
+export const ONLINE_PAYMENT_ID = "7a8b9c0d-1e2f-4a3b-9c4d-5e6f7a8b9c0d";
+
+/** The same invoice as a client sees it from a payment link: no client name. */
+export const PAY_INVOICE: PayInvoice = {
+  practiceName: "Fictional Valley Clinic",
+  sellerName: "Fictional Valley Clinic LLP",
+  sellerAddress: "1 Fictional Road, Bengaluru",
+  sellerGstin: null,
+  number: "INV/26-27/00001",
+  issuedOn: "2026-12-11",
+  dueOn: "2026-12-18",
+  lines: [{ description: "Individual session, 10 Dec 2026", amountPaise: 200000, waived: false }],
+  subtotalPaise: 200000,
+  cgstPaise: 0,
+  sgstPaise: 0,
+  igstPaise: 0,
+  totalPaise: 200000,
+  paidPaise: 50000,
+  balancePaise: 150000,
+  expiresAt: "2026-12-24T10:00:00Z",
+  onlinePayments: true,
+};
+
+/** Paid online in full, then ₹500 refunded through the gateway. */
+export const PAID_ONLINE: InvoiceDetail = {
+  ...ISSUED,
+  status: "partially_paid",
+  paidPaise: 150000,
+  payments: [
+    {
+      id: ONLINE_PAYMENT_ID,
+      amountPaise: 200000,
+      method: "card",
+      reference: "pay_fictional0001",
+      receivedAt: "2026-12-12T06:30:00Z",
+      recordedByName: null,
+      reversedAt: null,
+      reverseReason: null,
+      online: true,
+      refunds: [
+        {
+          id: "8b9c0d1e-2f3a-4b4c-8d5e-6f7a8b9c0d1e",
+          amountPaise: 50000,
+          method: "card",
+          status: "succeeded",
+          reason: "Fictional goodwill refund",
+          refundedAt: "2026-12-13T06:30:00Z",
+          createdAt: "2026-12-13T06:30:00Z",
+          createdByName: "Fictional Desk",
+        },
+      ],
+    },
+  ],
+};
+
+export const COLLECTIONS: CollectionsReport = {
+  from: "2026-12-01",
+  to: "2026-12-17",
+  rows: [
+    { day: "2026-12-12", method: "upi", receivedPaise: 50000, payments: 1, refundedPaise: 0, refunds: 0 },
+    { day: "2026-12-12", method: "card", receivedPaise: 200000, payments: 1, refundedPaise: 0, refunds: 0 },
+    { day: "2026-12-13", method: "card", receivedPaise: 0, payments: 0, refundedPaise: 50000, refunds: 1 },
+  ],
+};
+
+export const OUTSTANDING: OutstandingReport = {
+  asOf: "2026-12-17",
+  invoices: [
+    {
+      invoiceId: INVOICE_ID,
+      number: "INV/26-27/00001",
+      clientId: CLIENT_ID,
+      clientName: "Fictional Meera",
+      issuedOn: "2026-12-11",
+      dueOn: "2026-12-18",
+      totalPaise: 200000,
+      balancePaise: 150000,
+      daysPastDue: -1,
+      bucket: "current",
+    },
+    {
+      invoiceId: "9c0d1e2f-3a4b-4c5d-9e6f-7a8b9c0d1e2f",
+      number: "INV/26-27/00002",
+      clientId: CLIENT_ID,
+      clientName: "Fictional Kabir",
+      issuedOn: "2026-10-01",
+      dueOn: "2026-10-08",
+      totalPaise: 120000,
+      balancePaise: 120000,
+      daysPastDue: 70,
+      bucket: "61-90",
+    },
+  ],
+};
+
+export const GST_SUMMARY: GstSummaryReport = {
+  from: "2026-04-01",
+  to: "2027-03-31",
+  months: [
+    { month: "2026-11", invoices: 3, taxablePaise: 450000, cgstPaise: 40500, sgstPaise: 40500, igstPaise: 0, totalPaise: 531000 },
+    { month: "2026-12", invoices: 2, taxablePaise: 300000, cgstPaise: 0, sgstPaise: 0, igstPaise: 54000, totalPaise: 354000 },
   ],
 };
 

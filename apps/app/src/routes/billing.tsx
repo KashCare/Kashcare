@@ -1,5 +1,5 @@
 import { allows, type InvoiceListQuery } from "@kashcare/shared";
-import { Plus, Settings } from "lucide-react";
+import { ChartColumn, Plus, Settings } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 
 import { LoadError } from "@/components/load-error";
@@ -55,6 +55,11 @@ export function BillingPage() {
           <p className="mt-1 text-[15px] text-foreground-2">Invoices for sessions, and payments received.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button asChild variant="secondary" size="sm">
+            <Link to={`${base}/reports`}>
+              <ChartColumn aria-hidden="true" /> Reports
+            </Link>
+          </Button>
           <Button asChild variant="secondary" size="sm">
             <Link to={`${base}/settings`}>
               <Settings aria-hidden="true" /> {canSettings ? "Billing settings" : "Billing details"}

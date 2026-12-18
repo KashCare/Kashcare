@@ -360,6 +360,19 @@ export type InvoiceListQuery = z.infer<typeof invoiceListQuerySchema>;
 export const invoiceListResponseSchema = z.object({ invoices: z.array(invoiceSummarySchema) });
 export type InvoiceListResponse = z.infer<typeof invoiceListResponseSchema>;
 
+export const refundSchema = z.object({
+  id: z.guid(),
+  amountPaise: z.number().int(),
+  method: paymentMethodSchema,
+  /** pending: with the gateway; succeeded: money returned; failed: the gateway couldn't. */
+  status: z.enum(["pending", "succeeded", "failed"]),
+  reason: z.string(),
+  refundedAt: z.string().nullable(),
+  createdAt: z.string(),
+  createdByName: z.string().nullable(),
+});
+export type Refund = z.infer<typeof refundSchema>;
+
 export const invoiceDetailSchema = z.object({
   id: z.guid(),
   number: z.string().nullable(),
@@ -401,10 +414,137 @@ export const invoiceDetailSchema = z.object({
       recordedByName: z.string().nullable(),
       reversedAt: z.string().nullable(),
       reverseReason: z.string().nullable(),
+      /** Paid through a payment link (the gateway), not recorded by hand. */
+      online: z.boolean(),
+      refunds: z.array(refundSchema),
+    })
+  ),
+  /** The link that works now, if any. Its secret was shown once, when it was made. */
+  paymentLink: z.object({ id: z.guid(), createdAt: z.string(), expiresAt: z.string() }).nullable(),
+});
+export type InvoiceDetail = z.infer<typeof invoiceDetailSchema>;
+
+// Payment links: front desk copies one; the client pays without an account.
+export const paymentLinkCreatedSchema = z.object({ id: z.guid(), token: z.string(), expiresAt: z.string() });
+export type PaymentLinkCreated = z.infer<typeof paymentLinkCreatedSchema>;
+
+/** The invoice as a client sees it from a payment link: no client name. */
+export const payInvoiceSchema = z.object({
+  practiceName: z.string(),
+  sellerName: z.string().nullable(),
+  sellerAddress: z.string().nullable(),
+  sellerGstin: z.string().nullable(),
+  number: z.string(),
+  issuedOn: z.string(),
+  dueOn: z.string().nullable(),
+  lines: z.array(z.object({ description: z.string(), amountPaise: z.number().int(), waived: z.boolean() })),
+  subtotalPaise: z.number().int(),
+  cgstPaise: z.number().int(),
+  sgstPaise: z.number().int(),
+  igstPaise: z.number().int(),
+  totalPaise: z.number().int(),
+  paidPaise: z.number().int(),
+  balancePaise: z.number().int(),
+  expiresAt: z.string(),
+  /** False when this server takes no online payments. */
+  onlinePayments: z.boolean(),
+});
+export type PayInvoice = z.infer<typeof payInvoiceSchema>;
+
+export const onlineMethodSchema = z.enum(["upi", "card"]);
+export const startCheckoutRequestSchema = z.object({ token: linkTokenSchema, method: onlineMethodSchema }).strict();
+export type StartCheckoutRequest = z.infer<typeof startCheckoutRequestSchema>;
+export const checkoutSchema = z.object({ orderId: z.string(), amountPaise: z.number().int(), gateway: z.literal("mock") });
+export type Checkout = z.infer<typeof checkoutSchema>;
+
+/** The mock gateway's pretend checkout: what the "payer" chose. No money moves. */
+export const mockGatewayPayRequestSchema = z
+  .object({ orderId: z.string().regex(/^order_[0-9a-f]{24}$/), outcome: z.enum(["success", "failure"]) })
+  .strict();
+export type MockGatewayPayRequest = z.infer<typeof mockGatewayPayRequestSchema>;
+export const mockGatewayPayResponseSchema = z.object({ status: z.enum(["captured", "failed"]) });
+export type MockGatewayPayResponse = z.infer<typeof mockGatewayPayResponseSchema>;
+
+export const refundRequestSchema = z
+  .object({
+    amountPaise: z.number().int().min(1).max(100_000_000),
+    reason: z.string().trim().min(3, "Give a short reason.").max(500),
+    /** How the money went back: needed for payments recorded by hand; online ones go back the way they came. */
+    method: paymentMethodSchema.nullable().optional(),
+  })
+  .strict();
+export type RefundRequest = z.infer<typeof refundRequestSchema>;
+export const refundCreatedSchema = z.object({ id: z.guid(), status: z.enum(["pending", "succeeded", "failed"]) });
+export type RefundCreated = z.infer<typeof refundCreatedSchema>;
+
+// Reports (billing roles)
+export const reportRangeQuerySchema = z.object({ from: dateOnly, to: dateOnly }).refine((q) => q.from <= q.to, {
+  message: "The start date must be on or before the end date.",
+});
+export type ReportRangeQuery = z.infer<typeof reportRangeQuerySchema>;
+
+export const collectionsReportSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  rows: z.array(
+    z.object({
+      day: z.string(),
+      method: paymentMethodSchema,
+      receivedPaise: z.number().int(),
+      payments: z.number().int(),
+      refundedPaise: z.number().int(),
+      refunds: z.number().int(),
     })
   ),
 });
-export type InvoiceDetail = z.infer<typeof invoiceDetailSchema>;
+export type CollectionsReport = z.infer<typeof collectionsReportSchema>;
+
+export const AGEING_BUCKETS = ["current", "1-30", "31-60", "61-90", "90+"] as const;
+export type AgeingBucket = (typeof AGEING_BUCKETS)[number];
+export const outstandingReportSchema = z.object({
+  asOf: z.string(),
+  invoices: z.array(
+    z.object({
+      invoiceId: z.guid(),
+      number: z.string(),
+      clientId: z.guid(),
+      clientName: z.string(),
+      issuedOn: z.string(),
+      dueOn: z.string().nullable(),
+      totalPaise: z.number().int(),
+      balancePaise: z.number().int(),
+      daysPastDue: z.number().int(),
+      bucket: z.enum(AGEING_BUCKETS),
+    })
+  ),
+});
+export type OutstandingReport = z.infer<typeof outstandingReportSchema>;
+
+/** Which ageing bucket an invoice is in, from how many days past due it is. */
+export function ageingBucket(daysPastDue: number): AgeingBucket {
+  if (daysPastDue <= 0) return "current";
+  if (daysPastDue <= 30) return "1-30";
+  if (daysPastDue <= 60) return "31-60";
+  if (daysPastDue <= 90) return "61-90";
+  return "90+";
+}
+
+export const gstSummaryReportSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  months: z.array(
+    z.object({
+      month: z.string(),
+      invoices: z.number().int(),
+      taxablePaise: z.number().int(),
+      cgstPaise: z.number().int(),
+      sgstPaise: z.number().int(),
+      igstPaise: z.number().int(),
+      totalPaise: z.number().int(),
+    })
+  ),
+});
+export type GstSummaryReport = z.infer<typeof gstSummaryReportSchema>;
 
 export const healthResponseSchema = z.object({ status: z.literal("ok") });
 export const readinessResponseSchema = z.object({ status: z.enum(["ok", "unavailable"]), database: z.enum(["ok", "unavailable"]) });

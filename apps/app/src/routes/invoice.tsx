@@ -1,6 +1,16 @@
-import { allows, createdIdSchema, issuedInvoiceSchema, paymentMethodSchema, type InvoiceDetail, type PaymentMethod } from "@kashcare/shared";
+import {
+  allows,
+  createdIdSchema,
+  issuedInvoiceSchema,
+  paymentLinkCreatedSchema,
+  paymentMethodSchema,
+  refundCreatedSchema,
+  type InvoiceDetail,
+  type PaymentLinkCreated,
+  type PaymentMethod,
+} from "@kashcare/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Pencil, Printer } from "lucide-react";
+import { ArrowLeft, Check, Copy, Link2, Pencil, Printer } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
@@ -20,11 +30,12 @@ import {
   formatMoney,
   paiseToInput,
   parseRupees,
+  payLinkAddress,
   stateName,
   todayInIndia,
   useInvoice,
 } from "@/lib/billing";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { usePractice } from "@/lib/me";
 import { useApi } from "@/lib/services";
 
@@ -86,6 +97,12 @@ export function InvoicePage() {
               .
             </>
           )}
+        </Alert>
+      )}
+
+      {canWrite && owed < 0 && (
+        <Alert tone="warning" className="print:hidden">
+          {formatMoney(-owed)} more than the total has been paid, perhaps the same amount twice. Refund the difference from one of the payments below.
         </Alert>
       )}
 
@@ -172,7 +189,7 @@ function InvoiceDocument({ invoice, owed, canWrite }: { invoice: InvoiceDetail; 
         {invoice.status !== "draft" && invoice.status !== "void" && (
           <>
             <Total label="Paid" value={invoice.paidPaise} />
-            <Total label="To pay" value={owed} strong />
+            {owed >= 0 ? <Total label="To pay" value={owed} strong /> : <Total label="Overpaid" value={-owed} strong />}
           </>
         )}
       </dl>
@@ -185,22 +202,49 @@ function InvoiceDocument({ invoice, owed, canWrite }: { invoice: InvoiceDetail; 
             Payments received
           </h2>
           <ul className="divide-y divide-border">
-            {invoice.payments.map((payment) => (
-              <li key={payment.id} className={`flex flex-wrap items-center justify-between gap-2 py-2 ${payment.reversedAt ? "print:hidden" : ""}`}>
-                <div>
-                  <p className={`text-[15px] tabular-nums ${payment.reversedAt ? "text-muted line-through" : "text-foreground"}`}>
-                    {formatMoney(payment.amountPaise)} · {PAYMENT_METHODS[payment.method]}
-                    {payment.reference ? ` · ${payment.reference}` : ""}
-                  </p>
-                  <p className="text-sm text-foreground-2">
-                    {formatDate(payment.receivedAt)}
-                    {payment.recordedByName ? ` · recorded by ${payment.recordedByName}` : ""}
-                    {payment.reversedAt ? ` · reversed: ${payment.reverseReason ?? ""}` : ""}
-                  </p>
-                </div>
-                {canWrite && !payment.reversedAt && invoice.status !== "void" && <ReversePayment invoiceId={invoice.id} paymentId={payment.id} label={formatMoney(payment.amountPaise)} />}
-              </li>
-            ))}
+            {invoice.payments.map((payment) => {
+              const refunds = payment.refunds.filter((r) => r.status !== "failed");
+              const refundable = payment.amountPaise - refunds.reduce((sum, r) => sum + r.amountPaise, 0);
+              const live = canWrite && !payment.reversedAt && invoice.status !== "void";
+              return (
+                <li key={payment.id} className={`grid gap-1.5 py-2 ${payment.reversedAt ? "print:hidden" : ""}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className={`text-[15px] tabular-nums ${payment.reversedAt ? "text-muted line-through" : "text-foreground"}`}>
+                        {formatMoney(payment.amountPaise)} · {PAYMENT_METHODS[payment.method]}
+                        {payment.online ? " · paid online" : ""}
+                        {payment.reference ? ` · ${payment.reference}` : ""}
+                      </p>
+                      <p className="text-sm text-foreground-2">
+                        {formatDate(payment.receivedAt)}
+                        {payment.recordedByName ? ` · recorded by ${payment.recordedByName}` : ""}
+                        {payment.reversedAt ? ` · reversed: ${payment.reverseReason ?? ""}` : ""}
+                      </p>
+                    </div>
+                    {live && (
+                      <span className="flex gap-1 print:hidden">
+                        {refundable > 0 && <RefundPayment invoiceId={invoice.id} payment={payment} refundable={refundable} />}
+                        {!payment.online && refunds.length === 0 && (
+                          <ReversePayment invoiceId={invoice.id} paymentId={payment.id} label={formatMoney(payment.amountPaise)} />
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  {payment.refunds.length > 0 && (
+                    <ul className="grid gap-1 border-l-2 border-border pl-3" aria-label={`Refunds of the ${formatMoney(payment.amountPaise)} payment`}>
+                      {payment.refunds.map((refund) => (
+                        <li key={refund.id} className={`text-sm ${refund.status === "failed" ? "text-muted" : "text-foreground-2"}`}>
+                          <span className="tabular-nums text-foreground">Refund {formatMoney(refund.amountPaise)}</span> · {PAYMENT_METHODS[refund.method]} ·{" "}
+                          {refund.status === "succeeded" && refund.refundedAt ? formatDate(refund.refundedAt) : refund.status === "pending" ? "with the gateway" : "failed"} ·{" "}
+                          {refund.reason}
+                          {refund.createdByName ? ` · by ${refund.createdByName}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {standing.length === 0 && <p className="text-sm text-foreground-2">No payments stand against this invoice.</p>}
         </section>
@@ -271,6 +315,7 @@ function Actions({ invoice, owed }: { invoice: InvoiceDetail; owed: number }) {
   return (
     <>
       <VoidInvoice invoice={invoice} />
+      {owed > 0 && <PaymentLink invoice={invoice} owed={owed} />}
       {owed > 0 && <RecordPayment invoice={invoice} owed={owed} />}
     </>
   );
@@ -456,14 +501,14 @@ function ReasonDialog({
 function VoidInvoice({ invoice }: { invoice: InvoiceDetail }) {
   const practice = usePractice();
   const api = useApi();
-  const hasPayments = invoice.payments.some((p) => p.reversedAt === null);
+  const hasPayments = invoice.paidPaise > 0 || invoice.payments.some((p) => p.refunds.some((r) => r.status === "pending"));
   return (
     <ReasonDialog
       trigger="Void"
       title={`Void ${invoice.number}?`}
       description={
         hasPayments
-          ? "Payments stand against this invoice. Reverse them first, then void it."
+          ? "Money paid against this invoice still stands. Refund it (or reverse a payment recorded in error) first, then void it."
           : "It stays on record, marked void, and keeps its number. Its sessions can be billed again, and you can reissue it as a new draft."
       }
       confirm="Void invoice"
@@ -487,6 +532,171 @@ function ReversePayment({ invoiceId, paymentId, label }: { invoiceId: string; pa
         run={(reason) => api.post(`v1/practices/${practice.practiceId}/invoices/${invoiceId}/payments/${paymentId}/reverse`, { reason })}
       />
     </span>
+  );
+}
+
+/**
+ * A link the client pays from, without an account. Front desk copies it and
+ * sends it themselves. KashCare shows it once and keeps only a hash.
+ */
+function PaymentLink({ invoice, owed }: { invoice: InvoiceDetail; owed: number }) {
+  const practice = usePractice();
+  const api = useApi();
+  const [open, setOpen] = useState(false);
+  const [created, setCreated] = useState<PaymentLinkCreated | null>(null);
+  const [copied, setCopied] = useState(false);
+  const base = `v1/practices/${practice.practiceId}/invoices/${invoice.id}/payment-link`;
+  const create = useInvoiceAction(() => api.post(base, {}, paymentLinkCreatedSchema), (link) => link && setCreated(link));
+  const cancel = useInvoiceAction(() => api.post(`${base}/${invoice.paymentLink?.id ?? ""}/cancel`, {}), () => setOpen(false));
+  const reset = () => {
+    setCreated(null);
+    setCopied(false);
+    create.reset();
+    cancel.reset();
+  };
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  const current = invoice.paymentLink;
+  const failure = create.error ?? cancel.error;
+  return (
+    <Dialog open={open} onOpenChange={(next) => (setOpen(next), next || reset())}>
+      <Button type="button" variant="secondary" size="sm" onClick={() => setOpen(true)}>
+        <Link2 aria-hidden="true" /> Payment link
+      </Button>
+      {created ? (
+        <DialogContent
+          title="Link ready to share"
+          description={`Send it to the client yourself, by message or email. Anyone with the link can see this invoice and pay it, so send it only to them.`}
+        >
+          <div className="mt-4 grid gap-3">
+            <Label htmlFor="pay-link-address">Link</Label>
+            <div className="flex gap-2">
+              <Input id="pay-link-address" readOnly value={payLinkAddress(created.token)} onFocus={(event) => event.currentTarget.select()} className="font-mono text-xs" />
+              <Button type="button" variant="secondary" onClick={() => void copy(payLinkAddress(created.token))} aria-live="polite">
+                {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />} {copied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+            <p className="text-sm text-foreground-2">
+              It works until {formatDateTime(created.expiresAt)}, or until the invoice is paid. You won&apos;t see this link again; if it&apos;s lost, make a new one.
+            </p>
+            <div className="flex justify-end">
+              <DialogClose asChild>
+                <Button type="button">Done</Button>
+              </DialogClose>
+            </div>
+          </div>
+        </DialogContent>
+      ) : (
+        <DialogContent
+          title="Payment link"
+          description={`The client opens it on their phone or computer and pays the ${formatMoney(owed)} owed by UPI or card, without an account. The payment shows here once the gateway confirms it.`}
+        >
+          <div className="mt-4 grid gap-3">
+            {current ? (
+              <p className="text-[15px] text-foreground">
+                A link made {formatDateTime(current.createdAt)} works until {formatDateTime(current.expiresAt)}. It can&apos;t be shown again: make a new one
+                to copy it, and the old one stops working.
+              </p>
+            ) : (
+              <p className="text-[15px] text-foreground">The link works for 7 days. Making a new link later stops this one working.</p>
+            )}
+            <Alert tone="info">Online payments use a test gateway for now. No real money moves.</Alert>
+            {failure && <Alert tone="danger">{errorText(failure, "That didn't work. Try again.")}</Alert>}
+            <div className="mt-1 flex flex-wrap justify-end gap-2">
+              {current && (
+                <Button type="button" variant="ghost" disabled={cancel.isPending} onClick={() => cancel.mutate()}>
+                  {cancel.isPending ? "Cancelling…" : "Cancel the link"}
+                </Button>
+              )}
+              <Button type="button" disabled={create.isPending} onClick={() => create.mutate()}>
+                {create.isPending ? "Making the link…" : current ? "Make a new link" : "Make a link"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      )}
+    </Dialog>
+  );
+}
+
+/** Money given back: part or all of one payment, with a reason. */
+function RefundPayment({ invoiceId, payment, refundable }: { invoiceId: string; payment: InvoiceDetail["payments"][number]; refundable: number }) {
+  const practice = usePractice();
+  const api = useApi();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState(paiseToInput(refundable));
+  const [method, setMethod] = useState<PaymentMethod>(payment.method);
+  const [reason, setReason] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const refund = useInvoiceAction(
+    (body: object) => api.post(`v1/practices/${practice.practiceId}/invoices/${invoiceId}/payments/${payment.id}/refunds`, body, refundCreatedSchema),
+    () => setOpen(false)
+  );
+  const reset = () => {
+    setAmount(paiseToInput(refundable));
+    setMethod(payment.method);
+    setReason("");
+    setProblem(null);
+    refund.reset();
+  };
+  const submit = () => {
+    const paise = parseRupees(amount);
+    if (paise === null || paise <= 0) return setProblem("Enter the amount to refund, like 500.");
+    if (paise > refundable) return setProblem(`At most ${formatMoney(refundable)} can be refunded from this payment.`);
+    if (reason.trim().length < 3) return setProblem("Give a short reason.");
+    setProblem(null);
+    refund.mutate({ amountPaise: paise, reason: reason.trim(), method: payment.online ? null : method });
+  };
+  return (
+    <Dialog open={open} onOpenChange={(next) => (setOpen(next), next || reset())}>
+      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>
+        Refund
+      </Button>
+      <DialogContent
+        title={`Refund from the ${formatMoney(payment.amountPaise)} payment`}
+        description={
+          payment.online
+            ? `The money goes back to the client's ${PAYMENT_METHODS[payment.method]} through the gateway. Up to ${formatMoney(refundable)} can be refunded.`
+            : `Record money you have given back. Up to ${formatMoney(refundable)} can be refunded. What's owed on the invoice goes up by the same amount.`
+        }
+      >
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-amount`}>Amount (₹)</Label>
+            <Input id={`${id}-amount`} inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} className="tabular-nums" />
+          </div>
+          {!payment.online && (
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-method`}>Given back by</Label>
+              <Select id={`${id}-method`} value={method} onChange={(event) => setMethod(paymentMethodSchema.safeParse(event.target.value).data ?? payment.method)}>
+                {Object.entries(PAYMENT_METHODS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+          <div className="grid gap-1.5 sm:col-span-2">
+            <Label htmlFor={`${id}-reason`}>Reason</Label>
+            <Input id={`${id}-reason`} value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} />
+          </div>
+        </div>
+        {(problem || refund.isError) && (
+          <Alert tone="danger" className="mt-4">
+            {problem ?? errorText(refund.error, "We couldn't refund it. Try again.")}
+          </Alert>
+        )}
+        <DialogButtons confirm="Refund" pending={refund.isPending} pendingLabel="Refunding…" onConfirm={submit} />
+      </DialogContent>
+    </Dialog>
   );
 }
 

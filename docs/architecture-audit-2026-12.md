@@ -516,3 +516,107 @@ Decisions (17 December 2026):
   - the invoice format against GST rule 46.
 - **Retention:** issued invoices keep the client's name for tax records, which are usually kept longer than the default 3-year clinical retention. Completing an erasure doesn't remove it. This needs a lawyer's view.
 - **Part 2:** online payment through a mock gateway, refunds and billing reports.
+
+## 15. Billing, part 2: what was built (for review)
+
+Decisions (17 December 2026):
+- online payment is a link that front desk copies and sends themselves;
+- refunds can be full or partial, and always need a reason;
+- the reports are Collections, Outstanding and ageing, and GST summary (no CSV download).
+
+Payments go through a **mock gateway only**. No money moves, and no real gateway is connected.
+
+**Database** (one migration, `20261222000100`; additive and re-runnable; not yet run against the dev project)
+- **Payment links** (`payment_links`):
+  - one link per issued invoice with something owing; only a SHA-256 hash of its secret is stored;
+  - it lasts 7 days, can be cancelled, and making a new one cancels the old; voiding the invoice cancels it too;
+  - billing roles can see when a link was made and until when it works, never its hash.
+- **For clients, without an account** (`kashcare_pay`, anon only):
+  - `open` shows the invoice: practice details, lines, totals, paid and owed. It never shows the client's name;
+  - `start_checkout` records a *pending* online payment for what is owed, with a gateway order id. Only UPI or card, and at most 20 tries per link an hour;
+  - every link that can't be used gives the same answer (`link_unavailable`).
+- **For the gateway's callbacks** (`kashcare_gateway`):
+  - payment captured or failed, and refund processed or failed;
+  - callable only by a new role, `kashcare_payment_gateway`: no login, no table access, and the API's connection role is a member;
+  - anon and signed-in users can't call these functions, and they can't update payments directly, so a payment can't be confirmed from the browser;
+  - each callback is safe to receive twice;
+  - a captured amount that doesn't match the order is refused.
+- **Refunds** (`refunds`, written only through `refund_payment`):
+  - any amount up to what is left on one payment, with a reason;
+  - a hand-recorded payment is refunded by hand and counts at once (the person says how the money went back);
+  - an online payment is refunded through the gateway and stays pending until the gateway confirms it. A pending refund holds its amount, and a failed one frees it again;
+  - refunds are read by billing roles, and by the client's clinicians.
+- **What has been paid** is now payments that stand, less refunds processed. A refund reopens the balance, and the invoice's status follows.
+- **Rule changes:**
+  - a payment with refunds can't be reversed;
+  - an online payment is refunded, never reversed;
+  - an invoice can be voided once nothing paid stands and no refund is still with the gateway.
+- **Overpayment:** money the gateway captures after the invoice was already paid another way still counts, because it really moved. The invoice then shows it was overpaid, so the difference can be refunded.
+- **Reports** (billing roles; empty for anyone else, including other practices):
+  - `billing_collections`: received and refunded by day (India time) and method, up to a year at a time;
+  - `billing_outstanding`: issued invoices with a balance, and days past due;
+  - `billing_gst_summary`: issued invoices that aren't void, by month, with taxable value, CGST, SGST and IGST, up to two years.
+- `guard_payments` now lets a pending online payment be captured (once, with its date) or fail, and nothing else. `record_payment`, `list_invoices`, `invoice_detail` and `overdue_invoices` all count refunds.
+
+**API**
+- **Staff endpoints:**
+  - `POST …/invoices/:id/payment-link` returns the secret once;
+  - `POST …/invoices/:id/payment-link/:linkId/cancel`;
+  - `POST …/invoices/:id/payments/:paymentId/refunds`;
+  - `GET …/billing-reports/collections?from&to`, `…/outstanding` and `…/gst-summary?from&to`. These need billing read for the whole practice, so clinicians get 403.
+- **Public endpoints** (rate-limited; the secret goes only in the request body):
+  - `POST /v1/public/payment-links/open` and `…/checkout`;
+  - `POST /v1/public/mock-gateway/pay`. This stands in for the gateway's own checkout page.
+- **Webhook:** `POST /v1/webhooks/mock-gateway`.
+  - It checks an HMAC-SHA256 signature, computed over the timestamp and the exact raw body, compared in constant time. Signatures more than 5 minutes old are refused.
+  - Only after that check does it act, as `kashcare_payment_gateway`.
+  - It isn't in the public OpenAPI document.
+- **How the mock gateway works:** it signs each event and sends it to the same handler the webhook uses. An online refund is saved as pending first, and the gateway is called after that transaction commits.
+- **Config:**
+  - `PAYMENT_GATEWAY=mock|off` defaults to `mock` in development and `off` in production. Setting `mock` in production refuses to start.
+  - `MOCK_GATEWAY_SECRET` is optional; without it, a random key is made for each process.
+  - When payments are off, links aren't made (503), the pay page says online payment isn't available, and the gateway routes return 404.
+- **Fix (from part 1):** CORS didn't allow `PUT`, so saving billing settings and editing a draft would have failed in a real browser against the API. The browser tests use mocks, so they didn't catch it.
+- **Message change:** `link_unavailable` now ends "Ask the practice for a new one", because it covers both kinds of link. The assessment page keeps its own wording.
+
+**App**
+- **Invoice page:**
+  - **Payment link:** makes a link, shows it once to copy, and says that no real money moves yet. It also shows the link that works now, and offers to cancel it or make a new one.
+  - **Refund:** on each payment. It checks the amount, needs a reason, and asks how the money went back for hand-recorded payments.
+  - Refunds are listed under each payment, and online payments are marked "paid online".
+  - When an invoice is overpaid, a warning says so, and the totals show "Overpaid".
+- **`/pay#…`** (public, no account):
+  - the secret is removed from the address bar;
+  - it shows the invoice without the client's name, and a choice of UPI or card;
+  - a clearly marked "Test payment gateway" panel offers Pay and Make it fail;
+  - it says when a payment fails and nothing was taken, and shows "Paid. Thank you" once the payment is confirmed.
+- **Billing → Reports:**
+  - **Collections:** a date range, with received, refunded and net totals, by method and by day;
+  - **Outstanding:** totals by age (not yet due, 1–30, 31–60, 61–90, over 90 days late), and the invoices, most overdue first;
+  - **GST summary:** by financial year, by month, with totals. A note says it isn't a GST return.
+
+**Tests**
+- Database: 19 new tests (234 in total).
+- API: 12 new tests (81 in total).
+- Shared: 2 new tests (15 in total).
+- App: 17 new unit tests (111 in total) and 2 new browser tests (28 in total, desktop and phone).
+- A deliberately broken check fails its test in each case:
+  - anon allowed to confirm a payment;
+  - no cap on refunds;
+  - refunds left out of the amount paid;
+  - the client's name shown on the pay page;
+  - the signature check turned off;
+  - callbacks run as anon instead of the gateway role;
+  - the secret kept in the address bar;
+  - Reverse offered on an online payment.
+
+**Open points for review**
+- **Tax:** refunds don't change an issued invoice's GST. Whether a credit note is needed, and how the GST summary should treat refunds and invoices voided after filing, is for the practice's accountant.
+- **Data rights:** the client data export (DPDP access request) lists payments but not yet refunds.
+- **A real gateway** will need:
+  - a choice of provider;
+  - its own signature scheme in place of the mock's;
+  - a retry for refunds left pending if the gateway can't be reached;
+  - a security review of the link and webhook design.
+- **Pending checkouts:** online attempts that are never completed stay recorded as pending. They don't count, and could be tidied up later.
+
