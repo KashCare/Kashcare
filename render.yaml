@@ -1,0 +1,41 @@
+# Render Blueprint for the KashCare API (apps/api).
+#
+# This service is the DEVELOPMENT API: it connects to the dev Supabase
+# project, so NODE_ENV is "development", which keeps the mock payment
+# gateway and the mock message sender (both refused in production).
+# A production API needs its own service with NODE_ENV=production and the
+# production database, once that database has every migration.
+#
+# Values marked "sync: false" are entered in the Render dashboard, never
+# committed. DATABASE_URL must use the kashcare_api role (never postgres,
+# the service-role key or the secret key: the API refuses to start with them).
+services:
+  - type: web
+    name: kashcare-api-dev
+    runtime: node
+    # Closest Render region to the dev database (Supabase, Tokyo).
+    region: singapore
+    plan: free
+    buildCommand: npm ci && npm run build -w @kashcare/shared && npm run build -w @kashcare/api
+    startCommand: npm run start -w @kashcare/api
+    healthCheckPath: /health/ready
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: development
+      # Render sits in front as one proxy; rate limits need the real client address.
+      - key: TRUST_PROXY
+        value: "1"
+      - key: MOCK_GATEWAY_SECRET
+        generateValue: true
+      # postgresql://kashcare_api.<project-ref>:<password>@<pooler-host>:5432/postgres?sslmode=no-verify
+      - key: DATABASE_URL
+        sync: false
+      # https://<project-ref>.supabase.co
+      - key: SUPABASE_URL
+        sync: false
+      # The therapist app's address on Vercel, e.g. https://kashcare-app.vercel.app (comma-separate several).
+      - key: APP_ORIGINS
+        sync: false

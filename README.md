@@ -96,6 +96,24 @@ Never point this at production.
    KASHCARE_SEED_TARGET=development KASHCARE_DEMO_PASSWORD='at-least-12-chars' npm run db:seed:demo -w @kashcare/web
    ```
 
+## Deploying (development)
+
+There are three deployments, all pointing at the **dev** Supabase project:
+
+- **Old web app (`apps/web`):** the existing Vercel project, with Root Directory `apps/web`.
+- **Therapist app (`apps/app`):** a second Vercel project with Root Directory `apps/app`. `apps/app/vercel.json` sends every path to the app and adds security headers. Set these:
+  - `VITE_SUPABASE_URL`
+  - `VITE_SUPABASE_PUBLISHABLE_KEY` (the publishable key, never the secret key)
+  - `VITE_API_URL` (the Render API's address)
+- **API (`apps/api`):** on Render, from `render.yaml` (New → Blueprint). Enter these in Render:
+  - `DATABASE_URL`, connecting as the `kashcare_api` role;
+  - `SUPABASE_URL`;
+  - `APP_ORIGINS`, the therapist app's Vercel address.
+
+  It runs with `NODE_ENV=development`, so payments and messages stay mock. The free plan sleeps when idle, and reminders don't run while it sleeps.
+
+Production needs its own API service with `NODE_ENV=production`, and a production database that has every migration.
+
 ## Tests
 
 ```bash
