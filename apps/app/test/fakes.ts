@@ -15,7 +15,10 @@ import type {
   ClientAssessmentsResponse,
   ClientDetailResponse,
   ClientListResponse,
+  ClientResourceSharesResponse,
   MeResponse,
+  ResourceLibraryResponse,
+  SharedResource,
 } from "@kashcare/shared";
 import { vi } from "vitest";
 
@@ -152,6 +155,8 @@ export const paths = {
   billingSettings: `${base}/billing-settings`,
   invoices: `${base}/invoices`,
   unbilled: `${base}/clients/${CLIENT_ID}/unbilled-sessions`,
+  resources: `${base}/resources`,
+  shares: `${base}/clients/${CLIENT_ID}/resource-shares`,
   open: "v1/public/assessment-links/open",
   submit: "v1/public/assessment-links/submit",
 };
@@ -537,6 +542,121 @@ export const INVOICES: InvoiceListResponse = {
   ],
 };
 
+// ---------------------------------------------------------------------------
+// Resource library (fictional material)
+// ---------------------------------------------------------------------------
+export const RESOURCE_FILE_ID = "9b0c1d2e-3f4a-4b5c-8d6e-7f8a9b0c1d2e";
+export const RESOURCE_LINK_ID = "0c1d2e3f-4a5b-4c6d-9e7f-8a9b0c1d2e3f";
+export const RESOURCE_PRIVATE_ID = "1d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a";
+export const RESOURCE_ARCHIVED_ID = "2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a6b";
+export const SHARE_ID = "3f4a5b6c-7d8e-4f9a-8b0c-2d3e4f5a6b7c";
+export const SHARE_TOKEN = "ef".repeat(32);
+
+const resource = {
+  description: null,
+  url: null,
+  fileName: null,
+  mimeType: null,
+  sizeBytes: null,
+  source: null,
+  createdAt: "2026-12-15T05:30:00Z",
+  updatedAt: "2026-12-15T05:30:00Z",
+  createdByName: "Dr Fictional Rao",
+  archivedAt: null,
+  fileRemovedAt: null,
+  canEdit: true,
+  activeShares: 0,
+};
+
+export const RESOURCES: ResourceLibraryResponse = {
+  resources: [
+    {
+      ...resource,
+      id: RESOURCE_FILE_ID,
+      kind: "file",
+      title: "Fictional sleep diary",
+      description: "A week of sleep and wake times to fill in.",
+      fileName: "sleep-diary.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 245_760,
+      rights: "own_work",
+      activeShares: 2,
+    },
+    {
+      ...resource,
+      id: RESOURCE_LINK_ID,
+      kind: "link",
+      title: "Fictional breathing video",
+      url: "https://example.test/fictional-breathing",
+      rights: "open_licence",
+      source: "Example Open Media, CC BY",
+      canEdit: false,
+    },
+    {
+      ...resource,
+      id: RESOURCE_PRIVATE_ID,
+      kind: "link",
+      title: "Fictional clinician reference",
+      url: "https://example.test/reference",
+      rights: "practitioner_only",
+    },
+    {
+      ...resource,
+      id: RESOURCE_ARCHIVED_ID,
+      kind: "file",
+      title: "Fictional old handout",
+      fileName: "old.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 1024,
+      rights: "own_work",
+      archivedAt: "2026-12-16T05:30:00Z",
+    },
+  ],
+  allowance: { usedBytes: 246_784, limitBytes: 104_857_600 },
+};
+
+export const SHARES: ClientResourceSharesResponse = {
+  shares: [
+    {
+      id: SHARE_ID,
+      resourceId: RESOURCE_FILE_ID,
+      title: "Fictional sleep diary",
+      kind: "file",
+      status: "active",
+      createdAt: "2026-12-16T05:30:00Z",
+      expiresAt: "2027-01-15T05:30:00Z",
+      createdByName: "Dr Fictional Rao",
+      openCount: 2,
+      lastOpenedAt: "2026-12-17T10:00:00Z",
+    },
+    {
+      id: "4a5b6c7d-8e9f-4a0b-9c1d-3e4f5a6b7c8d",
+      resourceId: RESOURCE_LINK_ID,
+      title: "Fictional breathing video",
+      kind: "link",
+      status: "cancelled",
+      createdAt: "2026-12-10T05:30:00Z",
+      expiresAt: "2026-12-17T05:30:00Z",
+      createdByName: "Dr Fictional Rao",
+      openCount: 0,
+      lastOpenedAt: null,
+    },
+  ],
+};
+
+export const SHARED_FILE: SharedResource = {
+  practiceName: "Fictional Valley Clinic",
+  title: "Fictional sleep diary",
+  description: "A week of sleep and wake times to fill in.",
+  kind: "file",
+  url: null,
+  fileName: "sleep-diary.pdf",
+  mimeType: "application/pdf",
+  sizeBytes: 245_760,
+  source: null,
+  expiresAt: "2027-01-15T05:30:00Z",
+};
+
 type Answer = unknown | ApiRequestError;
 
 /**
@@ -559,6 +679,8 @@ export function fakeApi(answers: Record<string, Answer[]> = {}) {
     [paths.invoices]: [INVOICES],
     [`${paths.invoices}/${INVOICE_ID}`]: [ISSUED],
     [paths.unbilled]: [UNBILLED],
+    [paths.resources]: [RESOURCES],
+    [paths.shares]: [SHARES],
     ...answers,
   };
   const answer = (key: string) => {
@@ -574,10 +696,16 @@ export function fakeApi(answers: Record<string, Answer[]> = {}) {
   const post = vi.fn(async (...[path]: [path: string, body: unknown, schema?: unknown]) => answer(`POST ${path}`));
   const put = vi.fn(async (...[path]: [path: string, body: unknown, schema?: unknown]) => answer(`PUT ${path}`));
   const postPublic = vi.fn(async (...[path]: [path: string, body: unknown, schema?: unknown]) => answer(`PUBLIC ${path}`));
-  return { get, post, put, postPublic } as unknown as ApiClient & {
+  const upload = vi.fn(async (...[path]: [path: string, form: FormData, schema: unknown]) => answer(`UPLOAD ${path}`));
+  const download = vi.fn(async (...[path]: [path: string]) => answer(`DOWNLOAD ${path}`));
+  const downloadPublic = vi.fn(async (...[path]: [path: string, body: unknown]) => answer(`PUBLIC DOWNLOAD ${path}`));
+  return { get, post, put, postPublic, upload, download, downloadPublic } as unknown as ApiClient & {
     get: typeof get;
     post: typeof post;
     put: typeof put;
     postPublic: typeof postPublic;
+    upload: typeof upload;
+    download: typeof download;
+    downloadPublic: typeof downloadPublic;
   };
 }

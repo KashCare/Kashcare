@@ -620,3 +620,82 @@ Payments go through a **mock gateway only**. No money moves, and no real gateway
   - a security review of the link and webhook design.
 - **Pending checkouts:** online attempts that are never completed stay recorded as pending. They don't count, and could be tidied up later.
 
+## 16. Resource library: what was built (for review)
+
+*18 December 2026. The first part of Phase 4. Choices: files and links; clients receive a resource through a secure link; every resource records its rights; the library starts empty.*
+
+**Database** (one migration, `20261223000100`; additive and re-runnable; not yet run against the dev project)
+- **`resources`:** a file or an https link, with a title, an optional description and source, and its rights:
+  - our own work;
+  - licensed to share with clients;
+  - public domain or open licence;
+  - for practitioners only.
+
+  Rights are a text check, not an enum, so the list can change without an irreversible type change.
+- **Who does what:**
+  - every staff role reads the library;
+  - owners, clinic admins and clinicians add to it;
+  - a clinician edits or archives only what they added; owners and clinic admins can change anything.
+- **Files:**
+  - kept in `resource_files`, which nobody can read or change directly;
+  - the type is read from the file's first bytes, not its name; PDF, PNG and JPEG only;
+  - at most 10 MB a file and 100 MB a practice, checked with a lock so two uploads can't both slip under;
+  - a file can't be replaced, only added again;
+  - owners and clinic admins can **remove a file for good** (for example, one uploaded by mistake). It needs a reason, which goes to the audit log, and the record stays, archived.
+- **`resource_shares`:** one link per share, for one resource and one client.
+  - Only a hash of the secret is stored.
+  - A link lasts 30 days by default (1 to 90), and can be opened many times. Opens are counted.
+  - Only the client's clinicians (primary, or on an episode) can share, list and cancel. Front desk, owners and admins without a clinician role can't see what was shared, because it can say something about the client's care.
+  - A link stops working when it's cancelled or expires, when the resource is archived, its file removed or its rights changed to practitioners only, when the client is deleted, or when the clinician who shared it leaves.
+- **`kashcare_resources`:** the only functions a person without an account can call here.
+  - `open` shows the practice name and the resource, never the client's name;
+  - `file` returns the bytes;
+  - every link that can't be used gives the same answer (`link_unavailable`);
+  - signed-in users can't call them.
+
+**Why files are in the database, not Supabase Storage**
+- A client's link must be cancellable and must stop when it expires.
+- With Storage, the server would need either the service-role key (which the API refuses to hold) or long-lived signed URLs (which can't be cancelled).
+- In Postgres, files sit under the same tenant rules, audit and tests as everything else.
+- The cost is database size: the 100 MB a practice cap keeps it bounded. Moving to object storage later would need a server-side signer approved in a security review.
+
+**API**
+- `v1/practices/:id/resources`:
+  - list, with the practice's allowance used;
+  - add a link (JSON), or a file (`/files`, multipart, capped at 10 MB before it reaches the database);
+  - edit, archive, restore, remove a file;
+  - download.
+- Downloads are always attachments, with `nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` and `no-store`. File names are cleaned in the database and encoded for the header.
+- `v1/practices/:id/clients/:clientId/resource-shares`: list, share, cancel.
+- `v1/public/resource-links/open` and `/file`: run as `anon`, rate-limited to 30 a minute; the secret travels only in the request body.
+
+**App**
+- **Resources** in the navigation, for every staff role:
+  - search, and "In the library" or "Archived";
+  - how much of the 100 MB is used;
+  - each resource shows its type and size or the link's site, who added it, its rights, its source, and how many client links are active;
+  - **Add a resource:** a file or a link, with title, description, rights and source. Files are checked for type and size before upload. A reminder says to add only material the practice may use, and never client information;
+  - **Edit**, **Archive** (warns that active client links stop), **Restore**, and **Remove file** (owners and clinic admins, with a reason).
+- **Client page → Resources shared** (the client's clinicians only):
+  - **Share a resource:** offers only shareable resources, a validity of 7, 30 or 90 days, and shows the link once to copy;
+  - each share shows when it was shared, how often it was opened, and its status; active links can be cancelled.
+- **`/resource#…`** (public, no account): the secret is removed from the address bar. It shows the practice and the resource with a Download button, or for a link an "Open the link" button that says it leaves KashCare. The helpline panel is shown, as on assessment links.
+
+**Tests**
+- Database: 19 new tests, and `resources` added to the tenant-isolation check (254 in total).
+- API: 9 new tests (90 in total).
+- Shared: 1 new test (16 in total).
+- App: 23 new unit tests (134 in total) and 2 new browser tests (30 in total, desktop and phone).
+- A deliberately broken check fails its test in each case:
+  - a practitioner-only resource shared;
+  - shares listed to any staff member;
+  - the client's name shown on the public page;
+  - a file served inline;
+  - the secret kept in the address bar.
+
+**Open points for review**
+- **Copyright:** the rights field records what the practice says it holds; KashCare can't check it. The wording of the reminder is draft, for legal review.
+- **Data rights:** the client data export (DPDP access request) doesn't yet list resources shared with the client (nor refunds, from billing part 2).
+- **Storage:** the 100 MB a practice and 10 MB a file limits are a starting point. Larger needs, or video, would need object storage and a security review.
+- **Virus scanning:** files are checked by type, size and first bytes, and only ever downloaded, but they aren't scanned for malware.
+- **Client portal:** once it exists, shared resources should appear there too, alongside the links.

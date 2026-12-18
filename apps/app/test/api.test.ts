@@ -1,4 +1,4 @@
-import { assessmentResultSchema, meResponseSchema } from "@kashcare/shared";
+import { assessmentResultSchema, createdIdSchema, meResponseSchema } from "@kashcare/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { ApiRequestError, createApiClient } from "@/lib/api";
@@ -73,5 +73,35 @@ describe("API client", () => {
     expect(init.headers).not.toHaveProperty("Authorization");
     expect(init.credentials).toBe("omit");
     expect(getToken).not.toHaveBeenCalled();
+  });
+  it("uploads form data without forcing a JSON content type", async () => {
+    const fetchImpl = vi.fn(async () => json(201, { id: "9b0c1d2e-3f4a-4b5c-8d6e-7f8a9b0c1d2e" }));
+    const api = createApiClient("http://api.test", async () => "a.b.c", fetchImpl as unknown as typeof fetch);
+    const form = new FormData();
+    form.set("title", "Fictional");
+    const result = await api.upload("v1/x/files", form, createdIdSchema);
+    expect(result).toEqual({ id: "9b0c1d2e-3f4a-4b5c-8d6e-7f8a9b0c1d2e" });
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(init.body).toBe(form);
+    expect(init.headers).not.toHaveProperty("Content-Type");
+    expect(init.headers).toMatchObject({ Authorization: "Bearer a.b.c" });
+  });
+
+  it("downloads files as blobs, and public downloads send no token", async () => {
+    const fetchImpl = vi.fn(async () => new Response("%PDF-", { status: 200, headers: { "Content-Type": "application/pdf" } }));
+    const api = createApiClient("http://api.test", async () => "a.b.c", fetchImpl as unknown as typeof fetch);
+    const blob = await api.download("v1/x/file");
+    expect(await blob.text()).toBe("%PDF-");
+    const publicBlob = await api.downloadPublic("v1/public/resource-links/file", { token: "ef".repeat(32) });
+    expect(await publicBlob.text()).toBe("%PDF-");
+    const [, init] = fetchImpl.mock.calls[1] as unknown as [URL, RequestInit];
+    expect(init.headers).not.toHaveProperty("Authorization");
+    expect(init.body).toBe(JSON.stringify({ token: "ef".repeat(32) }));
+  });
+
+  it("still reports the API's error for a refused download", async () => {
+    const fetchImpl = vi.fn(async () => json(404, { error: { code: "link_unavailable", message: "This link can't be used." } }));
+    const api = createApiClient("http://api.test", async () => null, fetchImpl as unknown as typeof fetch);
+    await expect(api.downloadPublic("v1/public/resource-links/file", {})).rejects.toMatchObject({ status: 404, code: "link_unavailable" });
   });
 });

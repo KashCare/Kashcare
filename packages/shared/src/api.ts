@@ -546,6 +546,121 @@ export const gstSummaryReportSchema = z.object({
 });
 export type GstSummaryReport = z.infer<typeof gstSummaryReportSchema>;
 
+// ---------------------------------------------------------------------------
+// Resource library
+// ---------------------------------------------------------------------------
+
+/** Largest file a practice can add, and how much all its files may take. Mirrors the database. */
+export const MAX_RESOURCE_FILE_BYTES = 10 * 1024 * 1024;
+export const RESOURCE_TYPES = ["application/pdf", "image/png", "image/jpeg"] as const;
+export const resourceKindSchema = z.enum(["file", "link"]);
+export type ResourceKind = z.infer<typeof resourceKindSchema>;
+
+/**
+ * What the practice may do with a resource. Only practitioner_only resources
+ * can't be shared with clients; the database enforces it.
+ */
+export const resourceRightsSchema = z.enum(["own_work", "licensed", "open_licence", "practitioner_only"]);
+export type ResourceRights = z.infer<typeof resourceRightsSchema>;
+export const RESOURCE_RIGHTS: Record<ResourceRights, { label: string; hint: string; shareable: boolean }> = {
+  own_work: { label: "Our own work", hint: "Written or made by the practice.", shareable: true },
+  licensed: { label: "Licensed to share with clients", hint: "We hold a licence that lets us give it to clients.", shareable: true },
+  open_licence: { label: "Public domain or open licence", hint: "Free to share, for example Creative Commons. Credit the source.", shareable: true },
+  practitioner_only: { label: "For practitioners only", hint: "For reference by staff. Can't be shared with clients.", shareable: false },
+};
+
+const httpsUrl = z
+  .string()
+  .trim()
+  .max(2000, "Keep the address under 2,000 characters.")
+  .regex(/^https:\/\/\S{4,}$/, "Use a full address starting with https://.");
+
+/** Title, description, rights and source: what both adding and editing set. */
+const resourceFields = {
+  title: z.string().trim().min(2, "Give it a title (at least 2 characters).").max(200, "Keep the title under 200 characters."),
+  description: z.string().trim().max(2000, "Keep the description under 2,000 characters.").optional(),
+  rights: resourceRightsSchema,
+  source: z.string().trim().max(300, "Keep the source under 300 characters.").optional(),
+};
+
+/** Adding a link. A file is added as multipart form data with the same fields and a `file` part. */
+export const createLinkResourceRequestSchema = z.object({ kind: z.literal("link"), url: httpsUrl, ...resourceFields }).strict();
+export type CreateLinkResourceRequest = z.infer<typeof createLinkResourceRequestSchema>;
+/** The text fields sent with a file upload. */
+export const createFileResourceFieldsSchema = z.object({ kind: z.literal("file"), ...resourceFields }).strict();
+export type CreateFileResourceFields = z.infer<typeof createFileResourceFieldsSchema>;
+
+export const updateResourceRequestSchema = z.object({ ...resourceFields, url: httpsUrl.optional() }).strict();
+export type UpdateResourceRequest = z.infer<typeof updateResourceRequestSchema>;
+
+export const libraryResourceSchema = z.object({
+  id: z.guid(),
+  kind: resourceKindSchema,
+  title: z.string(),
+  description: z.string().nullable(),
+  url: z.string().nullable(),
+  fileName: z.string().nullable(),
+  mimeType: z.enum(RESOURCE_TYPES).nullable(),
+  sizeBytes: z.number().int().nullable(),
+  rights: resourceRightsSchema,
+  source: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  createdByName: z.string().nullable(),
+  archivedAt: z.string().nullable(),
+  fileRemovedAt: z.string().nullable(),
+  /** Whether the caller may edit or archive it: its author, or an owner or clinic admin. */
+  canEdit: z.boolean(),
+  /** Shares with clients that still work. */
+  activeShares: z.number().int(),
+});
+export type LibraryResource = z.infer<typeof libraryResourceSchema>;
+
+export const resourceLibraryResponseSchema = z.object({
+  resources: z.array(libraryResourceSchema),
+  allowance: z.object({ usedBytes: z.number().int(), limitBytes: z.number().int() }),
+});
+export type ResourceLibraryResponse = z.infer<typeof resourceLibraryResponseSchema>;
+
+export const shareResourceRequestSchema = z
+  .object({ resourceId: z.guid(), validDays: z.number().int().min(1).max(90).default(30) })
+  .strict();
+export type ShareResourceRequest = z.input<typeof shareResourceRequestSchema>;
+export const resourceShareCreatedSchema = z.object({ id: z.guid(), token: linkTokenSchema, expiresAt: z.string() });
+export type ResourceShareCreated = z.infer<typeof resourceShareCreatedSchema>;
+
+export const resourceShareStatusSchema = z.enum(["active", "expired", "cancelled", "unavailable"]);
+export const resourceShareSchema = z.object({
+  id: z.guid(),
+  resourceId: z.guid(),
+  title: z.string(),
+  kind: resourceKindSchema,
+  status: resourceShareStatusSchema,
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  createdByName: z.string().nullable(),
+  openCount: z.number().int(),
+  lastOpenedAt: z.string().nullable(),
+});
+export type ResourceShare = z.infer<typeof resourceShareSchema>;
+export const clientResourceSharesResponseSchema = z.object({ shares: z.array(resourceShareSchema) });
+export type ClientResourceSharesResponse = z.infer<typeof clientResourceSharesResponseSchema>;
+
+/** What a client sees from a shared link: the practice and the resource. Nothing about the client. */
+export const sharedResourceSchema = z.object({
+  practiceName: z.string(),
+  title: z.string(),
+  description: z.string().nullable(),
+  kind: resourceKindSchema,
+  url: z.string().nullable(),
+  fileName: z.string().nullable(),
+  mimeType: z.enum(RESOURCE_TYPES).nullable(),
+  sizeBytes: z.number().int().nullable(),
+  source: z.string().nullable(),
+  expiresAt: z.string(),
+});
+export type SharedResource = z.infer<typeof sharedResourceSchema>;
+
 export const healthResponseSchema = z.object({ status: z.literal("ok") });
 export const readinessResponseSchema = z.object({ status: z.enum(["ok", "unavailable"]), database: z.enum(["ok", "unavailable"]) });
 

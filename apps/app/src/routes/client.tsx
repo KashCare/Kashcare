@@ -10,6 +10,7 @@ import { z } from "zod";
 import { useAuth } from "@/auth/auth";
 import { LinksCard, SendLinkButton, useClientLinks } from "@/components/assessments/links";
 import { InvoicesSection } from "@/components/billing/client-invoices";
+import { SharedResourcesSection } from "@/components/resources/client-shares";
 import { ScoreChart } from "@/components/assessments/score-chart";
 import { LoadError } from "@/components/load-error";
 import { Alert } from "@/components/ui/alert";
@@ -120,6 +121,8 @@ export function ClientPage() {
           <p className="mt-1.5 text-[15px] text-foreground-2">Assessment results are visible to the {wordOne}&apos;s clinicians only.</p>
         </Card>
       )}
+
+      {allows(practice.roles, "resource_share", "read", "team") && <SharedResourcesSection clientId={person.id} clientName={person.name} />}
     </div>
   );
 }

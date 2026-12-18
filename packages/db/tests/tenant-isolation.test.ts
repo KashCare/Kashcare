@@ -17,7 +17,7 @@ beforeAll(async () => {
 const TENANT_TABLES = [
   "tenant_memberships", "invitations", "locations", "clients", "guardians", "client_guardians",
   "episodes", "episode_assignments", "sessions", "session_participants", "notes", "note_goal_links",
-  "treatment_plans", "treatment_goals", "assessment_results", "documents", "consents",
+  "treatment_plans", "treatment_goals", "assessment_results", "documents", "consents", "resources",
   "invoices", "invoice_items", "payments", "audit_events",
 ];
 

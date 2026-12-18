@@ -20,6 +20,8 @@ export const routes: RouteObject[] = [
       { path: "/complete", lazy: async () => ({ Component: (await import("@/routes/complete")).CompleteAssessmentPage }) },
       // Public: a client paying an invoice from a payment link. No account, no shell.
       { path: "/pay", lazy: async () => ({ Component: (await import("@/routes/pay")).PayInvoicePage }) },
+      // Public: a client opening a resource their clinician shared. No account, no shell.
+      { path: "/resource", lazy: async () => ({ Component: (await import("@/routes/shared-resource")).SharedResourcePage }) },
       {
         Component: RequireAuth,
         children: [
@@ -45,6 +47,7 @@ export const routes: RouteObject[] = [
                 path: "billing/invoices/:invoiceId/edit",
                 lazy: async () => ({ Component: (await import("@/routes/invoice-editor")).InvoiceEditorPage }),
               },
+              { path: "resources", lazy: async () => ({ Component: (await import("@/routes/resources")).ResourcesPage }) },
               { path: "assessments", lazy: async () => ({ Component: (await import("@/routes/assessments")).AssessmentsPage }) },
               {
                 path: "assessments/:assessmentId",

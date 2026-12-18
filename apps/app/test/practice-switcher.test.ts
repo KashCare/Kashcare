@@ -14,8 +14,8 @@ describe("practice navigation", () => {
   });
 
   it("builds the menu from the user's role and practices", () => {
-    expect(navItems(CLINIC, 1).map((item) => item.label)).toEqual(["Clients", "Assessments", "Account"]);
-    expect(navItems(CAMPUS, 2).map((item) => item.label)).toEqual(["Students", "Assessments", "Practices", "Account"]);
+    expect(navItems(CLINIC, 1).map((item) => item.label)).toEqual(["Clients", "Assessments", "Resources", "Account"]);
+    expect(navItems(CAMPUS, 2).map((item) => item.label)).toEqual(["Students", "Assessments", "Resources", "Practices", "Account"]);
     expect(navItems(null, 2).map((item) => item.label)).toEqual(["Practices", "Account"]);
   });
 });

@@ -9,6 +9,7 @@ import { BillingSettingsController, InvoicesController, UnbilledSessionsControll
 import { BillingReportsController } from "./billing/reports.controller.js";
 import { MockGatewayController, MockGatewayWebhookController, PublicPaymentLinksController } from "./payments/pay.controller.js";
 import { createPayments } from "./payments/gateway.js";
+import { ClientResourceSharesController, PublicResourceLinksController, ResourcesController } from "./resources/resources.controller.js";
 import { AuthGuard } from "./auth/auth.guard.js";
 import type { TokenVerifier } from "./auth/token-verifier.js";
 import { ClientsController } from "./clients/clients.controller.js";
@@ -33,7 +34,7 @@ export class ApiModule {
     return {
       module: ApiModule,
       imports: [ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: deps.rateLimit ?? 300 }])],
-      controllers: [HealthController, MeController, ClientsController, AssessmentsController, ClientAssessmentsController, ClientAssessmentLinksController, PublicAssessmentLinksController, BillingSettingsController, InvoicesController, UnbilledSessionsController, BillingReportsController, PublicPaymentLinksController, MockGatewayController, MockGatewayWebhookController],
+      controllers: [HealthController, MeController, ClientsController, AssessmentsController, ClientAssessmentsController, ClientAssessmentLinksController, PublicAssessmentLinksController, BillingSettingsController, InvoicesController, UnbilledSessionsController, BillingReportsController, PublicPaymentLinksController, MockGatewayController, MockGatewayWebhookController, ResourcesController, ClientResourceSharesController, PublicResourceLinksController],
       providers: [
         { provide: API_CONFIG, useValue: deps.config },
         { provide: DATABASE, useValue: deps.database },

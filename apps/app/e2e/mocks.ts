@@ -92,6 +92,16 @@ export async function mockServices(page: Page, options: Options = {}) {
   // Online checkouts started in this browser session: order id → invoice and amount.
   const orders = new Map<string, { invoice: Invoice; amountPaise: number; method: string }>();
   const invoices: Invoice[] = [];
+  // The resource library: what the practice keeps, the files' bytes, and links shared with clients.
+  type Resource = {
+    id: string; kind: "file" | "link"; title: string; description: string | null; url: string | null; fileName: string | null;
+    mimeType: string | null; sizeBytes: number | null; rights: string; source: string | null; createdAt: string; updatedAt: string;
+    createdByName: string | null; archivedAt: string | null; fileRemovedAt: string | null; canEdit: boolean; activeShares: number;
+  };
+  const resources: Resource[] = [];
+  const files = new Map<string, Buffer>();
+  type Share = { id: string; resourceId: string; clientId: string; token: string; status: "active" | "cancelled"; createdAt: string; expiresAt: string; openCount: number; lastOpenedAt: string | null };
+  const shares: Share[] = [];
   const totalOf = (inv: Invoice) => inv.lines.reduce((sum, l) => sum + (l.waived ? 0 : l.amountPaise), 0);
   const paidOf = (inv: Invoice) =>
     inv.payments.reduce((sum, p) => sum + p.amountPaise - p.refunds.filter((r) => r.status === "succeeded").reduce((n, r) => n + r.amountPaise, 0), 0);
@@ -241,6 +251,19 @@ export async function mockServices(page: Page, options: Options = {}) {
       orders.set(orderId, { invoice: owner, amountPaise: balance, method: body.method ?? "upi" });
       return reply({ orderId, amountPaise: balance, gateway: "mock" });
     }
+    if (url.pathname.startsWith("/v1/public/resource-links/")) {
+      seen.publicAuthHeaders.push(auth ?? "");
+      const body = request.postDataJSON() as { token?: string };
+      const share = shares.find((x) => x.token === body.token && x.status === "active");
+      const item = share && resources.find((r) => r.id === share.resourceId && !r.archivedAt && r.rights !== "practitioner_only");
+      if (!share || !item) return reply({ error: { code: "link_unavailable", message: "This link can't be used." } }, 404);
+      if (url.pathname.endsWith("/open")) {
+        share.openCount += 1;
+        share.lastOpenedAt = new Date().toISOString();
+        return reply({ practiceName: CLINIC.practiceName, title: item.title, description: item.description, kind: item.kind, url: item.url, fileName: item.fileName, mimeType: item.mimeType, sizeBytes: item.sizeBytes, source: item.source, expiresAt: share.expiresAt });
+      }
+      return route.fulfill({ status: 200, headers: { ...cors, "Content-Type": item.mimeType!, "Content-Disposition": `attachment; filename="${item.fileName}"` }, body: files.get(item.id)! });
+    }
     if (url.pathname.startsWith("/v1/public/assessment-links/")) {
       seen.publicAuthHeaders.push(auth ?? "");
       const body = request.postDataJSON() as { token: string; answers?: number[] };
@@ -272,6 +295,87 @@ export async function mockServices(page: Page, options: Options = {}) {
     const ok = (json: unknown, status = 200) => route.fulfill({ status, headers: cors, json });
     const practice = /^\/v1\/practices\/[^/]+/.exec(url.pathname)?.[0];
     const rest = practice ? url.pathname.slice(practice.length) : "";
+    if (rest.startsWith("/resources")) {
+      const active = (id: string) => shares.filter((x) => x.resourceId === id && x.status === "active").length;
+      const list = () => resources.map((r) => ({ ...r, activeShares: active(r.id) }));
+      if (rest === "/resources" && request.method() === "GET") {
+        const used = resources.filter((r) => r.kind === "file" && !r.fileRemovedAt).reduce((sum, r) => sum + (r.sizeBytes ?? 0), 0);
+        return ok({ resources: list(), allowance: { usedBytes: used, limitBytes: 104_857_600 } });
+      }
+      const add = (fields: Partial<Resource>) => {
+        const at = new Date().toISOString();
+        const id = `d1e2f3a4-b5c6-4d7e-8f9a-${String(resources.length + 1).padStart(12, "0")}`;
+        resources.unshift({ id, kind: "link", title: "", description: null, url: null, fileName: null, mimeType: null, sizeBytes: null, rights: "own_work", source: null, createdAt: at, updatedAt: at, createdByName: "Dr Fictional Rao", archivedAt: null, fileRemovedAt: null, canEdit: true, activeShares: 0, ...fields });
+        return id;
+      };
+      if (rest === "/resources" && request.method() === "POST") {
+        const body = request.postDataJSON() as { title: string; rights: string; url: string; description?: string; source?: string };
+        seen.posts.push({ path: rest, body });
+        return ok({ id: add({ kind: "link", title: body.title, rights: body.rights, url: body.url, description: body.description ?? null, source: body.source ?? null }) }, 201);
+      }
+      if (rest === "/resources/files" && request.method() === "POST") {
+        // A small multipart reader: text fields, and the one file part's bytes.
+        const raw = request.postDataBuffer()!;
+        const boundary = /boundary=(.+)$/.exec(request.headers()["content-type"] ?? "")![1];
+        const fields: Record<string, string> = {};
+        let file: { name: string; bytes: Buffer } | null = null;
+        for (const part of raw.toString("latin1").split(`--${boundary}`).slice(1, -1)) {
+          const split = part.indexOf("\r\n\r\n");
+          const head = part.slice(0, split);
+          const content = part.slice(split + 4, -2);
+          const name = /name="([^"]+)"/.exec(head)![1];
+          const fileName = /filename="([^"]*)"/.exec(head)?.[1];
+          if (fileName !== undefined) file = { name: Buffer.from(fileName, "latin1").toString("utf8"), bytes: Buffer.from(content, "latin1") };
+          else fields[name] = Buffer.from(content, "latin1").toString("utf8");
+        }
+        seen.posts.push({ path: rest, body: { ...fields, fileName: file?.name, size: file?.bytes.length } });
+        if (!file || !file.bytes.subarray(0, 5).equals(Buffer.from("%PDF-"))) return ok({ error: { code: "resource_file_type", message: "Only PDF, PNG and JPEG files can be added." } }, 422);
+        const id = add({ kind: "file", title: fields.title, rights: fields.rights, description: fields.description ?? null, source: fields.source ?? null, fileName: file.name, mimeType: "application/pdf", sizeBytes: file.bytes.length });
+        files.set(id, file.bytes);
+        return ok({ id }, 201);
+      }
+      const one = /^\/resources\/([^/]+)(?:\/(file|archive|restore|remove-file))?$/.exec(rest);
+      const item = one && resources.find((r) => r.id === one[1]);
+      if (!item) return ok({ error: { code: "resource_not_found", message: "That resource wasn't found." } }, 404);
+      if (one![2] === "file") {
+        return route.fulfill({ status: 200, headers: { ...cors, "Content-Type": item.mimeType!, "Content-Disposition": `attachment; filename="${item.fileName}"` }, body: files.get(item.id)! });
+      }
+      if (one![2] === "archive") {
+        item.archivedAt = new Date().toISOString();
+        shares.filter((x) => x.resourceId === item.id).forEach((x) => (x.status = "cancelled"));
+        return route.fulfill({ status: 204, headers: cors });
+      }
+      if (one![2] === "restore") {
+        item.archivedAt = null;
+        return route.fulfill({ status: 204, headers: cors });
+      }
+      const body = request.postDataJSON() as Partial<Resource>;
+      Object.assign(item, { title: body.title, rights: body.rights, description: body.description ?? null, source: body.source ?? null, ...(item.kind === "link" ? { url: body.url } : {}) });
+      return ok({ ...item, activeShares: active(item.id) });
+    }
+    const sharesMatch = /^\/clients\/([^/]+)\/resource-shares(?:\/([^/]+)\/cancel)?$/.exec(rest);
+    if (sharesMatch) {
+      const mine = () =>
+        shares.filter((x) => x.clientId === sharesMatch[1]).map((x) => {
+          const item = resources.find((r) => r.id === x.resourceId)!;
+          return { id: x.id, resourceId: x.resourceId, title: item.title, kind: item.kind, status: x.status, createdAt: x.createdAt, expiresAt: x.expiresAt, createdByName: "Dr Fictional Rao", openCount: x.openCount, lastOpenedAt: x.lastOpenedAt };
+        });
+      if (sharesMatch[2]) {
+        const share = shares.find((x) => x.id === sharesMatch[2]);
+        if (share) share.status = "cancelled";
+        return route.fulfill({ status: 204, headers: cors });
+      }
+      if (request.method() === "GET") return ok({ shares: mine() });
+      const body = request.postDataJSON() as { resourceId: string; validDays: number };
+      seen.posts.push({ path: rest, body });
+      const token = Array.from({ length: 64 }, (_, i) => "0123456789abcdef"[(i * 7 + shares.length * 3 + 5) % 16]).join("");
+      const share: Share = {
+        id: `e2f3a4b5-c6d7-4e8f-9a0b-${String(shares.length + 1).padStart(12, "0")}`, resourceId: body.resourceId, clientId: sharesMatch[1], token, status: "active",
+        createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + body.validDays * 86_400_000).toISOString(), openCount: 0, lastOpenedAt: null,
+      };
+      shares.unshift(share);
+      return ok({ id: share.id, token, expiresAt: share.expiresAt }, 201);
+    }
     if (rest === "/assessments") return ok({ assessments: SCALES.map(summaryOf) });
     const scale = SCALES.find((s) => rest === `/assessments/${s.id}`);
     if (scale) return ok(scale);

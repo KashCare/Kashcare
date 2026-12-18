@@ -46,6 +46,8 @@ export type Resource =
   | "consent"
   | "document"
   | "billing"
+  | "library_resource"
+  | "resource_share"
   | "audit";
 
 export type Action = "read" | "create" | "update" | "delete" | "sign";
@@ -89,6 +91,16 @@ export const PERMISSIONS: Matrix = {
   },
   document: { clinician: { read: "team", create: "team", delete: "team" } },
   billing: { owner: RCU, clinic_admin: RCU, clinician: { read: "team" }, front_desk: RCU },
+  // The practice's worksheets, handouts and links. Clinicians change only what they added.
+  library_resource: {
+    owner: RCUD,
+    clinic_admin: RCUD,
+    clinician: { read: "all", create: "all", update: "own", delete: "own" },
+    front_desk: R,
+    campus_coordinator: R,
+  },
+  // Sharing a resource with a client is clinical: only the client's clinicians.
+  resource_share: { clinician: { read: "team", create: "team", delete: "team" } },
   audit: { owner: R, clinic_admin: R },
 };
 

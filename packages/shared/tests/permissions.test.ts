@@ -75,4 +75,16 @@ describe("invitableRoles", () => {
     expect(invitableRoles(["clinician"], "clinic")).toEqual([]);
     expect(invitableRoles(["front_desk"], "clinic")).toEqual([]);
   });
+  it("lets every staff role read the resource library, but only clinicians share with clients", () => {
+    for (const role of ["owner", "clinic_admin", "clinician", "front_desk", "campus_coordinator"] as const) {
+      expect(can([role], "library_resource", "read")).toBe("all");
+    }
+    expect(can(["front_desk"], "library_resource", "create")).toBe("none");
+    expect(can(["clinician"], "library_resource", "update")).toBe("own");
+    expect(can(["clinic_admin"], "library_resource", "delete")).toBe("all");
+    for (const role of ["owner", "clinic_admin", "front_desk", "campus_coordinator", "client", "guardian"] as const) {
+      expect(can([role], "resource_share", "read"), role).toBe("none");
+    }
+    expect(can(["clinician"], "resource_share", "create")).toBe("team");
+  });
 });
